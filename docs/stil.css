@@ -82,3 +82,4 @@ body.lock{overflow:hidden}
 .renk{font-size:14px;color:var(--dim)}
 @media(max-width:400px){.tabs button{font-size:15px}}
 .stage.tall .cap{background:#fff;color:#191a1c;padding:8px 12px;border-radius:8px}.stage.tall.cine .cap{background:none}
+.tag i{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid #fff;margin-right:5px}

@@ -3,3 +3,4 @@ node_modules
 !docs/*.png
 donustur.py
 ikon.js
+p*.png
