@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // Yardimcilar
+    function giris() { return request.auth != null; }
+    function ben()   { return request.auth.uid; }
+    function uye()   { return giris() && exists(/databases/$(db)/documents/oyuncu/$(ben())); }
+    // Turkiye saati UTC+3, gun gece 04.00'te biter: UTC'den 1 saat geri = oyun gunu
+    function t()     { return request.time - duration.value(1, 'h'); }
+    function ayNo()  { return string(t().year()) + '-' + string(t().month()); }
+    function gunNo() { return string(t().day()); }
+    function sayi()  { return t().year() * 10000 + t().month() * 100 + t().day(); }
+
+    // Davet kodu burada durur, hic kimse okuyamaz
+    match /gizli/{x} { allow read, write: if false; }
+
+    match /oyuncu/{id} {
+      allow read: if uye();
+      allow get: if giris() && ben() == id;
+      allow create: if giris() && ben() == id
+        && request.resource.data.keys().hasOnly(['ad', 'c', 'kod', 'j', 'sus'])
+        && request.resource.data.ad is string && request.resource.data.ad.size() >= 2 && request.resource.data.ad.size() <= 14
+        && request.resource.data.c is string && request.resource.data.c.matches('#[0-9a-f]{6}')
+        && request.resource.data.j == request.time
+        && request.resource.data.sus == ''
+        && request.resource.data.kod == get(/databases/$(db)/documents/gizli/davet).data.kod;
+      allow update: if giris() && ben() == id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['c', 'sus'])
+        && request.resource.data.c is string && request.resource.data.c.matches('#[0-9a-f]{6}')
+        && request.resource.data.sus is string && request.resource.data.sus.size() <= 10;
+    }
+
+    // Bir oyuncunun bir aylik gorevleri. Sadece kendin, sadece bugun.
+    function biri(x, k) { return !(k in x) || (x[k].keys().hasOnly(['v', 's']) && x[k].v is string && x[k].v.size() <= 220 && x[k].s is int); }
+    function gunTamam(x) {
+      return x is map && x.keys().hasOnly(['satranc', 'spor', 'kitap', 'ingilizce', 'kultur'])
+        && biri(x, 'satranc') && biri(x, 'spor') && biri(x, 'kitap') && biri(x, 'ingilizce') && biri(x, 'kultur');
+    }
+    function ayTamam(k) {
+      return k == ben() + '_' + ayNo()
+        && request.resource.data.keys().hasOnly(['u', 'm', 'g'])
+        && request.resource.data.u == ben() && request.resource.data.m == ayNo()
+        && request.resource.data.g is map && gunTamam(request.resource.data.g.get(gunNo(), {}));
+    }
+    match /ay/{k} {
+      allow read: if uye();
+      allow create: if uye() && ayTamam(k) && request.resource.data.g.keys().hasOnly([gunNo()]);
+      allow update: if uye() && ayTamam(k) && request.resource.data.g.diff(resource.data.g).affectedKeys().hasOnly([gunNo()]);
+    }
+
+    // Durtme: kendini degil, 21.00'den sonra, kisi basina gunde 1
+    match /durt/{k} {
+      allow read: if uye();
+      allow create: if uye()
+        && request.resource.data.keys().hasOnly(['to', 'f', 'd'])
+        && request.resource.data.f == ben() && request.resource.data.to != ben()
+        && request.resource.data.d == sayi() && t().hours() >= 17
+        && k == request.resource.data.to + '_' + string(sayi()) + '_' + ben()
+        && exists(/databases/$(db)/documents/oyuncu/$(request.resource.data.to));
+    }
+
+    match /tepki/{k} {
+      allow read: if uye();
+      allow create, update: if uye()
+        && request.resource.data.keys().hasOnly(['e', 'f', 'd', 'n'])
+        && request.resource.data.f == ben() && request.resource.data.n is int && request.resource.data.n >= 0 && request.resource.data.n <= 2
+        && request.resource.data.d is int && request.resource.data.e is string && request.resource.data.e.size() <= 80
+        && k == request.resource.data.e + '_' + ben();
+      allow delete: if uye() && resource.data.f == ben();
+    }
+  }
+}
