@@ -78,6 +78,7 @@ ev.sort((a,b)=>b.o-a.o);
 return `<div style="padding-block:22px"><h2 style="font-size:26px;margin-bottom:8px">Kim ne yaptı?</h2>${ev.length?'':'<p>Henüz kayıt yok. İlk görevi yapan buraya düşer.</p>'}${ev.slice(0,18).map(e=>`<div class="ev"><p><b>${esc(e.p.ad)}</b> ${EY[e.t]}: ${esc(e.x.v)} <small style="color:var(--dim)">${e.d===S.day?'bugün':'dün'}</small></p>${LAF.map((f,i)=>{const k=S.react[e.id]||{},n=Object.values(k).filter(x=>x===i).length;return e.p.id===ME?(n?`<span class="laf">${f} ${n}</span>`:''):`<button data-r="${e.id}|${i}|${e.d}" aria-pressed="${k[ME]===i}">${f}${n?' '+n:''}</button>`}).join('')}</div>`).join('')}</div>`}
 function vAyar(){const sus=me().sus===S.day;return `<div class="ayar"><h2>Ayarlar</h2>
 <div class="task"><div class="r"><div><h3>Bugün beni dürtmeyin</h3><p>Yarın kendiliğinden kapanır.</p></div><button data-sus aria-pressed="${sus}">${sus?'Açık':'Kapalı'}</button></div></div>
+<div class="task"><div class="r"><div><h3>Görev sahneleri</h3><p>Görevi bitirince kendiliğinden oynar. Sadece bu cihaz için geçerli.</p></div><button data-sahneler aria-pressed="${!RM}">${RM?'Kapalı':'Açık'}</button></div></div>
 <div class="task"><div class="r"><div><h3>Yedek al</h3><p>Bütün grubun kayıtlarını tek dosya olarak indirir.</p></div><button data-yedek>İndir</button></div></div>
 <div class="task"><div class="r"><div><h3>Çıkış yap</h3><p>${esc(me().ad)} olarak giriş yaptın.</p></div><button data-cikis>Çıkış</button></div></div>
 <h2 style="margin-top:28px">Ana ekrana ekle</h2><dl><dt>iPhone</dt><dd>Siteyi Safari'de aç, paylaş düğmesine bas, "Ana Ekrana Ekle"yi seç.</dd><dt>Android</dt><dd>Chrome'da sağ üstteki üç noktaya bas, "Ana ekrana ekle"yi seç.</dd></dl>
@@ -113,6 +114,7 @@ else if(d.r){const[i,n,g]=d.r.split('|'),k=S.react[i]??={},y=k[ME]===+n?null:+n;
 else if(d.nudge){const p=S.players.find(x=>x.id===d.nudge),gun=S.day;wlog(p.id,gun).n.push(ME);draw();Veri.durt(p.id,gun).catch(ters);
 toast(`${esc(p.ad)} dürtüldü. <a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(p.ad+', zinciri bozuyorsun! Kalk, '+(R.zincir-cnt(p.id,gun))+' görevin kaldı. '+location.href.split('#')[0])}">WhatsApp'ta da yaz</a>`,8000)}
 else if('sus' in d){const v=me().sus===S.day?'':S.day;me().sus=v;draw();Veri.ayar({sus:v}).catch(ters)}
+else if('sahneler' in d){RM=!RM;try{localStorage.setItem('zincir-sahne',RM?'kapali':'acik')}catch{}draw()}
 else if('yedek' in d)Veri.yedek().then(o=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download=`zincir-yedek-${S.day}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);toast('Yedek indirildi.')}).catch(ters);
 else if('cikis' in d)Veri.cikis()});
 /* sunucu kabul etmezse haber ver; canli kayit ekrani kendisi duzeltir */
@@ -123,7 +125,8 @@ err='';const gun=S.day,dk=saat().dk;wlog(ME,gun).t[id]={v,s:dk};Veri.gorev(gun,i
 sahne=id;draw();const son=()=>toast(n===5?'Beşte beş! Bugün 60 metre.':n===3?'Zincir kurtuldu. +10 metre.':'+10 metre.');G?G.play(id,son):son()});
 addEventListener('keydown',e=>e.key==='Escape'&&G?.skip());
 addEventListener('hashchange',()=>{hash();draw()});
-const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* sahneler varsayilan olarak oynar; cihaz basina Ayarlar'dan kapatilir */
+let RM=false;try{RM=localStorage.getItem('zincir-sahne')==='kapali'}catch{}
 /* ---------- 3D ---------- */
 let G=null;
 function gl(){const t=THREE;t.ColorManagement.legacyMode=false;t.ColorManagement.enabled=true;const cv=$('#cv'),rr=new t.WebGLRenderer({canvas:cv,antialias:true});rr.setPixelRatio(Math.min(devicePixelRatio,1.75));rr.shadowMap.enabled=true;rr.outputEncoding=t.sRGBEncoding;
