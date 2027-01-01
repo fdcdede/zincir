@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
-const srv=http.createServer((q,r)=>{let f=q.url.split('?')[0].split('#')[0];if(f=='/')f='/index.html';const p=f=='/veri.js'?'sahte-veri.js':'web'+f;if(!fs.existsSync(p)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png'}[path.extname(f)]});r.end(fs.readFileSync(p))}).listen(8123);
+const srv=http.createServer((q,r)=>{let f=q.url.split('?')[0].split('#')[0];if(f=='/')f='/index.html';const p=f=='/veri.js'?'sahte-veri.js':'docs'+f;if(!fs.existsSync(p)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png'}[path.extname(f)]});r.end(fs.readFileSync(p))}).listen(8123);
 const ok=(a,b)=>console.log(a?'  tamam':'  HATA ',b);
 (async()=>{const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']});
 const ctx=await b.newContext({viewport:{width:390,height:800},timezoneId:'Europe/Istanbul'});await ctx.route(/googleapis|gstatic/,r=>r.abort());
