@@ -7,3 +7,4 @@ p*.png
 q*.png
 s*.png
 !src
+f_*.png
