@@ -5,20 +5,19 @@ const R={zincir:3,metre:10,tam:10,durt:5,don:2,ust:.7,alt:.5,haftalik:210,ikiHaf
 const T=[
 {id:'satranc',ad:'Satranç',kural:'1 maç ya da 5 bulmaca'},
 {id:'spor',ad:'Spor',kural:'En az 15 dakika, türü serbest'},
-{id:'kitap',ad:'Kitap',kural:'En az 10 sayfa'},
-{id:'ingilizce',ad:'İngilizce',kural:'1 yeni kelime ve onunla 1 cümle'},
-{id:'kultur',ad:'Kültür',kural:'Yeni 1 şey ve tek cümle not'}];
-const FIKIR=['Bir tablo ve hikâyesi','Bir ülke ve başkenti','Bir mitoloji karakteri','Bir klasik müzik eseri','Bir bilim insanı','Bir felsefe kavramı','Bir tarihî olay','Bir mimari yapı'];
-/* 4 Ocak'tan once gun farki eksi cikar; listeden tasmasin diye arti yapilir */
-const fikir=()=>{const n=FIKIR.length;return FIKIR[((diff(R.basla,S.day)+fik)%n+n)%n]};
-const LAF=['Helal','Yalan söyleme lan','Sıra sende'];
+{id:'kitap',ad:'Kitap',kural:'En az 10 sayfa, kaldığın sayfayı yaz'},
+{id:'ingilizce',ad:'İngilizce',kural:'Günün kelimesi ve onunla 1 cümle'},
+{id:'kultur',ad:'Kültür',kural:'Günün konusunu oku, tek cümleyle cevapla'}];
+/* tepkiler: [sunucudaki numara, yazi]; numara degisirse eski tepkiler karisir */
+const LAF=[[0,'Helal'],[1,'Yalan söyleme lan'],[3,'Vay amk']],FLAF=[[0,'İzledim'],[1,'Harika film'],[2,'İzleyeceğim']];
+const SEV={A1:'Başlangıç',A2:'Temel',B1:'Orta',B2:'Orta üstü',C1:'İleri'};
 const COL=['#e2331f','#ffc928','#2f7de0','#f3f3ef','#23a094','#f27fb2','#7a4fd0','#ff8a1f','#3b3e45','#8ccf3f'];
 const UCI='e2e4 e7e5 f2f4 e5f4 f1c4 d8h4 e1f1 b7b5 c4b5 g8f6 g1f3 h4h6 d2d3 f6h5 f3h4 h6g5 h4f5 c7c6 g2g4 h5f6 h1g1 c6b5 h2h4 g5g6 h4h5 g6g5 d1f3 f6g8 c1f4 g5f6 b1c3 f8c5 c3d5 f6b2 f4d6 c5g1 e4e5 b2a1 f1e2 b8a6 f5g7 e8d8 f3f6 g8f6 d6e7'.split(' ');
 /* ---------- GUN HESABI (UTC tabanli, saat dilimi kaymaz) ---------- */
 const D=86400000,ms=k=>Date.parse(k+'T00:00:00Z'),key=t=>new Date(t).toISOString().slice(0,10),add=(k,n)=>key(ms(k)+n*D),diff=(a,b)=>Math.round((ms(b)-ms(a))/D);
 const fmt=(k,o)=>new Intl.DateTimeFormat('tr-TR',{timeZone:'UTC',...o}).format(ms(k));
 /* ---------- VERI ---------- */
-let S={day:'',late:false,players:[],logs:{},react:{}},ME=null;
+let S={day:'',late:false,players:[],logs:{},react:{},kitap:[],film:[]},ME=null;
 const rnd=(...a)=>{let h=2166136261;for(const c of a.join('|')){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}h^=h>>>13;h=Math.imul(h,1540483477);h^=h>>>15;return(h>>>0)/4294967296};
 const log=(p,d)=>S.logs[p+'_'+d]||{t:{},n:[]};
 const wlog=(p,d)=>S.logs[p+'_'+d]??={t:{},n:[]};
@@ -27,9 +26,10 @@ const cnt=(p,d)=>Object.keys(log(p,d).t).length;
 const oyunAni=()=>new Date(Date.now()-36e5),saat=()=>{const x=oyunAni();return{day:x.toISOString().slice(0,10),late:x.getUTCHours()>=17,dk:x.getUTCHours()*60+x.getUTCMinutes()}};
 /* 4 Ocak'tan once deneme turu; resmi baslangicta her sey sifirdan sayilir */
 const DENEME='2027-01-01',B=()=>S.day<R.basla?DENEME:R.basla,js=p=>p.j>B()?p.j:B();
-function kur(v){S.players=v.oyuncu.map(o=>({id:o.id,ad:o.ad,c:o.c,j:o.j,sus:o.sus})).sort((a,b)=>a.j<b.j?-1:a.j>b.j?1:a.id<b.id?-1:1);
+function kur(v){S.players=v.oyuncu.map(o=>({id:o.id,ad:o.ad,c:o.c,j:o.j,sus:o.sus,sev:o.sev,alan:o.alan||[],bil:o.bil||[],bild:o.bild||'',atl:o.atl||[],atld:o.atld||''})).sort((a,b)=>a.j<b.j?-1:a.j>b.j?1:a.id<b.id?-1:1);
 S.logs={};for(const a of v.ay){const[y,m]=a.m.split('-');for(const[g,x]of Object.entries(a.g||{}))wlog(a.u,`${y}-${m.padStart(2,0)}-${g.padStart(2,0)}`).t=x}
 for(const d of v.durt){const k=String(d.d);wlog(d.to,`${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6)}`).n.push(d.f)}
+S.kitap=v.kitap.map(k=>({...k})).sort((a,b)=>a.id<b.id?-1:1);S.film=v.film.map(f=>{const k=String(f.d);return{...f,g:`${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6)}`}});
 S.react={};for(const t of v.tepki)(S.react[t.e]??={})[t.f]=t.n}
 const me=()=>S.players.find(p=>p.id===ME);
 /* ---------- YARIS TAKVIMI: katilima gore 1 ya da 2 hafta ---------- */
@@ -46,72 +46,113 @@ function zincir(p){let n=0,ice={},days=[];for(let d=js(p);d<=S.day;d=add(d,1)){c
 const HEDEF={satranc:23,spor:30,kitap:14,ingilizce:30,kultur:30};
 const notlar=(p,t)=>{const o=[];for(let d=js(p);d<=S.day;d=add(d,1)){const x=log(p.id,d).t[t];if(x)o.push(x.v)}return o};
 const total=(p,t)=>{let n=0;for(let d=js(p);d<=S.day;d=add(d,1))if(log(p.id,d).t[t])n++;return n};
+/* ---------- KITAP ---------- */
+const gunSayi=g=>+g.replaceAll('-',''),aktif=()=>S.kitap.find(k=>!k.bit&&!k.bir),bitenler=()=>S.kitap.filter(k=>k.bit).sort((a,b)=>a.bit-b.bit||(a.id<b.id?-1:1));
+const gunlerim=()=>Object.keys(S.logs).filter(k=>k.startsWith(ME+'_')).sort().map(k=>S.logs[k].t);
+const sonOkuma=()=>gunlerim().map(t=>t.kitap).filter(x=>x?.b&&S.kitap.some(k=>k.id===x.b)).at(-1);
+/* ---------- KELIME VE KONU: sira kisiye ozel, ama her acilista ayni ---------- */
+const SZ={};for(const k in ICERIK.kelime)for(const x of ICERIK.kelime[k])SZ[x.w]=x;
+const sirala=(a,f)=>[...a].sort((x,y)=>rnd(ME,f(x))-rnd(ME,f(y)));
+function gunKelime(){const p=me();if(!p.sev)return null;const kul=new Set([...p.bil,...gunlerim().map(t=>t.ingilizce?.v.split(':')[0].toLowerCase())]),L=Object.keys(SEV);
+for(const s of L.slice(L.indexOf(p.sev))){const x=sirala(ICERIK.kelime[s],x=>x.w).find(x=>!kul.has(x.w));if(x)return x}return null}
+function gunKonu(){const p=me(),kul=new Set([...p.atl,...gunlerim().map(t=>t.kultur?.v.split(':')[0])]);return sirala(p.alan.flatMap(a=>ICERIK.kultur[a]?.konu||[]),x=>x.ko).find(x=>!kul.has(x.ko))||null}
+/* aralikli tekrar: 1, 3 ve 7 gun once ogrenilenler sorulur */
+const tekrarlar=()=>[1,3,7].map(n=>({n,x:SZ[log(ME,add(S.day,-n)).t.ingilizce?.v.split(':')[0].toLowerCase()]})).filter(o=>o.x);
+const siklar=x=>{const d=ICERIK.kelime[x.sev].filter(y=>y.w!==x.w&&y.tr!==x.tr).sort((a,b)=>rnd(S.day,x.w,a.w)-rnd(S.day,x.w,b.w)).slice(0,3);return[x,...d].sort((a,b)=>rnd(a.w,S.day)-rnd(b.w,S.day))};
+/* gramer: sadece uyarir; sunucuya ulasilamazsa sessizce gecer */
+async function gramer(c){const o=[];if(!/^["'(]?[A-Z]/.test(c))o.push('Cümle büyük harfle başlamalı.');if(!/[.!?]["')]?$/.test(c))o.push('Cümlenin sonuna nokta koy.');
+try{const r=await fetch('https://api.languagetool.org/v2/check',{method:'POST',body:new URLSearchParams({text:c,language:'en-GB'}),signal:AbortSignal.timeout(4500)});
+for(const m of(await r.json()).matches||[]){if(m.rule?.id==='UPPERCASE_SENTENCE_START')continue;const e=c.substr(m.offset,m.length),y=m.replacements.slice(0,2).map(x=>`"${x.value}"`).join(' ya da ');o.push(y?`"${e}" yerine ${y} olabilir.`:`"${e}" kısmını bir daha kontrol et.`)}}catch{}return o.slice(0,4)}
 const mod=(c,m)=>c?(c-1)%m+1:0;
 /* ---------- EKRAN ---------- */
-let tab='gorev',sahne='satranc',open=null,err='',cam='grup',fik=0,tt;
+let tab='gorev',sahne='satranc',open=null,err='',cam='grup',tek={},uyari=null,alanSec=false,birak=false,tt;
 const hash=()=>{const h=location.hash.slice(1);if(['gorev','pist','akis','ayar'].includes(h))tab=h};hash();
 function toast(h,t=4200){const e=$('#toast');e.innerHTML=h;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,t)}
 const FORM={
 satranc:()=>`<div class="seg"><label><input type="radio" name="v" value="1 maç" checked>1 maç</label><label><input type="radio" name="v" value="5 bulmaca">5 bulmaca</label></div>`,
 spor:()=>`<label for="f-dk">Kaç dakika?<input id="f-dk" name="dk" type="number" inputmode="numeric" min="1" max="600" value="15"></label><label for="f-tur">Ne yaptın?<input id="f-tur" name="tur" maxlength="40" placeholder="şınav, yürüyüş, ağırlık"></label>`,
-kitap:()=>`<label for="f-sf">Kaç sayfa?<input id="f-sf" name="sf" type="number" inputmode="numeric" min="1" max="1000" value="10"></label>`,
-ingilizce:()=>`<label for="f-kel">Yeni kelime<input id="f-kel" name="kel" maxlength="40" placeholder="stubborn" autocapitalize="off"></label><label for="f-cum">O kelimeyle bir cümle<input id="f-cum" name="cum" maxlength="160" placeholder="He is too stubborn to quit."></label>`,
-kultur:()=>`<div class="row"><span style="align-self:center;flex:1">Bugünün fikri: <b id="fikir">${fikir()}</b></span><button type="button" data-fikir>Başka fikir</button></div><label for="f-not">Ne öğrendin?<input id="f-not" name="not" maxlength="160" placeholder="Tek cümle yeter"></label>`};
+kitap:()=>{const k=aktif();return k?`<p class="oz"><b>${esc(k.ad)}</b><br>${k.sf} / ${k.top} sayfa okudun</p><label for="f-sf">Şimdi kaçıncı sayfadasın?<input id="f-sf" name="sf" type="number" inputmode="numeric" min="1" max="${k.top}" placeholder="${Math.min(k.top,k.sf+10)}"></label><button type="button" data-birak>${birak?'Emin misin? Bırakmak için tekrar bas':'Bu kitabı bıraktım'}</button>`
+:`<label for="f-kad">Kitabın adı<input id="f-kad" name="kad" maxlength="80" placeholder="Suç ve Ceza"></label><label for="f-top">Toplam kaç sayfa?<input id="f-top" name="top" type="number" inputmode="numeric" min="1" max="5000"></label><label for="f-bas">Bugün kaçıncı sayfadan başladın?<input id="f-bas" name="bas" type="number" inputmode="numeric" min="0" max="5000" value="0"></label><label for="f-sf">Şimdi kaçıncı sayfadasın?<input id="f-sf" name="sf" type="number" inputmode="numeric" min="1" max="5000"></label>`},
+ingilizce:()=>{const p=me();if(!p.sev)return`<p class="oz">İngilizce seviyeni seç, kelimeler ona göre gelsin. Sonra Ayarlar'dan değiştirebilirsin.</p>${sevSec()}`;
+const x=gunKelime(),tk=tekrarlar();return tk.map(({n,x:y})=>`<div class="tekrar"><p>${n===1?'Dün':n+' gün önce'} öğrendin: <b>${y.w}</b> ne demek?</p><div class="row">${siklar(y).map(z=>{const c=tek[y.w];return`<button type="button" data-tek="${y.w}|${z.w}" ${c?'disabled':''} class="${c&&z===y?'dogru':c===z.w?'yanlis':''}">${esc(z.tr)}</button>`}).join('')}</div></div>`).join('')+(x?`<div class="kart"><b>${x.w}</b><span>${esc(x.tr)}</span><i>${esc(x.or)}</i></div><label for="f-cum">Bu kelimeyle kendi cümleni yaz<input id="f-cum" name="cum" maxlength="160" autocapitalize="sentences" autocomplete="off"></label>${p.bild===S.day?'':'<button type="button" data-gec="kelime">Bunu biliyorum, değiştir (günde 1)</button>'}<p class="key" style="margin:0">Cümlen gramer kontrolü için LanguageTool'a gönderilir.</p>`:'<p class="oz">Bütün kelimeleri bitirdin! Kendi bulduğun bir kelimeyle cümle yaz.</p><label for="f-kel">Kelime<input id="f-kel" name="kel" maxlength="40"></label><label for="f-cum">Cümle<input id="f-cum" name="cum" maxlength="160"></label>')},
+kultur:()=>{const p=me(),x=gunKonu();if(!p.alan.length||alanSec)return`<p class="oz">En fazla 3 alan seç, konular oradan gelsin.</p>${alanSecim()}${p.alan.length?'<button type="button" class="go" data-alantamam>Tamam</button>':''}`;
+return x?`<div class="kart"><b>${esc(x.ko)}</b><span>${esc(x.so)}</span><i>${ICERIK.kultur[x.alan].ad}</i></div><p style="margin:0"><a target="_blank" rel="noopener" href="https://tr.wikipedia.org/w/index.php?search=${encodeURIComponent(x.ko)}">Vikipedi'de oku</a></p><label for="f-not">Cevabın<input id="f-not" name="not" maxlength="160" placeholder="Tek cümle yeter"></label>${p.atld===S.day?'':'<button type="button" data-gec="konu">Konuyu değiştir (günde 1)</button>'}`:'<p class="oz">Alanlarındaki konular bitti. Kendi konunu yaz ya da Ayarlar\'dan yeni alan seç.</p><label for="f-not">Ne öğrendin?<input id="f-not" name="not" maxlength="160"></label>'},
+film:()=>`<label for="f-film">Hangi filmi izledin?<input id="f-film" name="film" maxlength="80"></label><fieldset class="puan"><legend>Puanın</legend>${[1,2,3,4,5].map(i=>`<label><input type="radio" name="puan" value="${i}" ${i===4?'checked':''}><span>${i}</span></label>`).join('')}</fieldset><label for="f-yor">Yorumun (istersen)<input id="f-yor" name="yor" maxlength="160"></label>`};
+const sevSec=()=>`<div class="row">${Object.entries(SEV).map(([k,v])=>`<button type="button" data-sev="${k}" aria-pressed="${me().sev===k}">${k} ${v}</button>`).join('')}</div>`;
+const alanSecim=()=>`<div class="row">${Object.entries(ICERIK.kultur).map(([k,v])=>`<button type="button" data-alan="${k}" aria-pressed="${me().alan.includes(k)}">${v.ad}</button>`).join('')}</div>`;
+const yildiz=p=>'★'.repeat(p)+'☆'.repeat(5-p);
+/* donus: [kayit yazisi, hata, ek bilgi] */
 function deger(id,f){const g=n=>(f.get(n)||'').trim();
 if(id==='satranc')return[g('v')];
 if(id==='spor')return+g('dk')>=15?[`${+g('dk')} dk ${g('tur')||'spor'}`]:[,'En az 15 dakika gerekiyor.'];
-if(id==='kitap')return+g('sf')>=10?[`${+g('sf')} sayfa`]:[,'En az 10 sayfa gerekiyor.'];
-if(id==='ingilizce'){const k=g('kel'),c=g('cum');return!k?[,'Önce kelimeyi yaz.']:!c.toLowerCase().includes(k.toLowerCase())?[,'Cümlenin içinde bu kelime geçmeli.']:[`${k}: ${c}`]}
-return g('not').length>=8?[g('not')]:[,'Tek cümlelik bir not yaz.']}
+if(id==='kitap'){const k=aktif(),sf=+g('sf'),ad=k?k.ad:g('kad'),top=k?k.top:+g('top'),bas=k?k.sf:+g('bas'),tam=Number.isInteger;
+if(!ad)return[,'Kitabın adını yaz.'];if(!tam(top)||top<1||top>5000)return[,'Toplam sayfa sayısını yaz.'];if(!tam(bas)||bas<0||bas>=top)return[,'Başladığın sayfa, toplam sayfadan küçük olmalı.'];if(!tam(sf)||sf<1)return[,'Kaldığın sayfayı yaz.'];if(sf>top)return[,`Bu kitap ${top} sayfa.`];
+if(sf<=bas)return[,`${bas}. sayfadan ileride olmalısın.`];if(sf-bas<10&&sf<top)return[,`En az 10 sayfa gerekiyor, yani ${Math.min(top,bas+10)}. sayfaya kadar.`];
+const bit=sf===top;return[`${ad}, ${sf-bas} sayfa${bit?' ve kitap bitti':''}`,,{n:sf-bas,id:k?k.id:ME+'_'+Date.now(),k:{ad,top,sf,bas:k?k.bas:gunSayi(S.day),bit:bit?gunSayi(S.day):0,bir:false}}]}
+if(id==='ingilizce'){const x=gunKelime(),w=(x?x.w:g('kel')).toLowerCase(),c=g('cum'),kok=w.length>4?w.replace(/(e|y)$/,''):w;if(!w)return[,'Önce kelimeyi yaz.'];if(!c.toLowerCase().includes(kok))return[,`Cümlenin içinde "${w}" geçmeli.`];if(c.split(/\s+/).length<4)return[,'Cümle en az 4 kelime olsun.'];if(x&&c.toLowerCase().replace(/\W/g,'')===x.or.toLowerCase().replace(/\W/g,''))return[,'Örneği kopyalama, kendi cümleni kur.'];return[`${w}: ${c}`]}
+if(id==='film')return g('film')?[g('film'),,{p:+g('puan')||3,y:g('yor')}]:[,'Filmin adını yaz.'];
+const x=gunKonu();return g('not').length>=8?[(x?x.ko+': ':'')+g('not')]:[,'Tek cümlelik bir cevap yaz.']}
 function vGorev(){const p=me(),l=log(ME,S.day),n=cnt(ME,S.day),z=zincir(p),r=yarislar().at(-1);
 return `<div class="stats"><div><b>${z.n}</b><span>gün zincir</span></div><div><b>${n}/5</b><span>bugün</span></div><div><b>${metre(p,r)} m</b><span>bu yarış</span></div><div><b>${z.left}</b><span>dondurma hakkı</span></div></div>
 <div class="links" aria-hidden="true">${z.days.slice(-12).map(([,s])=>`<i class="${s}"></i>`).join('')}</div>
 <p class="key">${n>=R.zincir?(n===5?'Beşte beş. Bugün +10 metre aldın.':'Zincir bugün güvende. Beşi tamamlarsan +10 metre.'):`Zinciri korumak için ${R.zincir-n} görev daha.`} Mavi halka dondurma hakkıdır.</p>
-${T.map(t=>{const x=l.t[t.id];return `<div class="task"><div class="r"><span class="dot ${x?'on':''}"></span><div><h3>${t.ad}</h3><p>${x?esc(x.v):t.kural}</p></div>${x?`<button data-undo="${t.id}">Geri al</button>`:open===t.id?'':`<button data-open="${t.id}">Yaptım</button>`}</div>${!x&&open===t.id?`<form class="f" data-task="${t.id}" novalidate>${FORM[t.id]()}${err?`<p class="err" role="alert">${err}</p>`:''}<button class="go">Tamamla</button></form>`:''}</div>`}).join('')}`}
+${T.map(t=>{const x=l.t[t.id];return `<div class="task"><div class="r"><span class="dot ${x?'on':''}"></span><div><h3>${t.ad}</h3><p>${x?esc(x.v):t.kural}</p></div>${x?`<button data-undo="${t.id}">Geri al</button>`:open===t.id?'':`<button data-open="${t.id}">Yaptım</button>`}</div>${!x&&open===t.id?`<form class="f" data-task="${t.id}" novalidate>${FORM[t.id]()}${hataHtml()}${(t.id==='ingilizce'&&!p.sev)||(t.id==='kultur'&&(!p.alan.length||alanSec))?'':`<button class="go">${uyari?'Böyle kaydet':'Tamamla'}</button>`}</form>`:''}</div>`}).join('')}
+${(()=>{const f=S.film.find(f=>f.u===ME&&f.g===S.day);return`<h2 class="ara">Ek görev</h2><div class="task"><div class="r"><span class="dot ${f?'on':''}"></span><div><h3>Film izle</h3><p>${f?`${esc(f.ad)} ${yildiz(f.p)}`:'Filmini ve puanını yaz, akışta görünsün'}</p></div>${f?'<button data-filmsil>Geri al</button>':open==='film'?'':'<button data-open="film">İzledim</button>'}</div>${!f&&open==='film'?`<form class="f" data-task="film" novalidate>${FORM.film()}${hataHtml()}<button class="go">Paylaş</button></form>`:''}</div>`})()}
+${bitenler().length?`<h2 class="ara">Kitap vitrinim</h2><ul class="vitrin">${bitenler().reverse().map(k=>`<li><b>${esc(k.ad)}</b><span>${k.top} sayfa</span></li>`).join('')}</ul>`:''}`}
+const hataHtml=()=>(err?`<p class="err" role="alert">${esc(err)}</p>`:'')+(uyari?`<div class="uyar" role="alert"><b>Şunlara bir bak:</b>${uyari.l.map(x=>`<p>${esc(x)}</p>`).join('')}<p>Düzeltip tekrar gönderebilir ya da böyle kaydedebilirsin.</p></div>`:'')
 function vPist(){const rs=yarislar(),r=rs.at(-1),s=sira(r),mx=Math.max(r.fin,s[0].m),g=rs.at(-2),kal=diff(S.day,r.e);
 const risk=S.late?S.players.filter(p=>cnt(p.id,S.day)<R.zincir):[];
 return `<div class="two"><section><h2>Sıralama</h2>${s.map(({p,m},i)=>`<div class="p"><span class="n">${i+1}</span><div><b><span class="sw2" style="background:${p.c}"></span>${esc(p.ad)}</b><small>${zincir(p).n} gün zincir, bugün ${cnt(p.id,S.day)}/5</small></div><b>${m} m</b><div class="bar"><i style="width:${m/mx*100}%;background:${p.c==='#f3f3ef'?'#9da1a5':p.c}"></i></div></div>`).join('')}</section>
 <section><h2>Dürtme</h2>${!S.late?'<p>Saat 21.00\'den sonra 3 görevin altında kalan herkes burada görünür.</p>':risk.length?risk.map(p=>p.sus===S.day&&p.id!==ME?`<div class="ev"><p>${esc(p.ad)} bugün dürtülmek istemiyor.</p></div>`:p.id===ME?`<div class="warn"><span>Zinciri bozacaksın! ${R.zincir-cnt(ME,S.day)} görev kaldı.</span><button data-tab="gorev">Göreve git</button></div>`:`<div class="warn"><span>${esc(p.ad)} zinciri bozacak! Onu dürt!</span><button data-nudge="${p.id}" ${log(p.id,S.day).n.includes(ME)?'disabled':''}>${log(p.id,S.day).n.includes(ME)?'Dürttün':'Dürt'}</button></div>`).join(''):'<p>Herkesin zinciri güvende. Dürtecek kimse yok.</p>'}
 <h2 style="margin-top:22px">Bu yarış</h2><dl><dt>${fmt(r.s,{day:'numeric',month:'long'})} - ${fmt(r.e,{day:'numeric',month:'long'})}</dt><dd>${r.deneme?'Deneme turu, bitiş 90 metre. Resmi yarış 4 Ocak Pazartesi sıfırdan başlar.':r.len===14?'2 haftalık yarış, bitiş 420 metre.':r.fin===R.hafif?'Hafif hafta, bitiş 140 metre.':'Haftalık yarış, bitiş 210 metre.'} ${kal?kal+' gün kaldı.':'Son gün.'}</dd>
 ${g?`<dt>Geçen yarış</dt><dd>${sira(g).slice(0,3).map((x,i)=>`${i+1}. ${esc(x.p.ad)} (${x.m} m)`).join(', ')}. Katılım %${Math.round(g.k*100)}.</dd>`:''}<dt>Süre nasıl değişir?</dt><dd>Katılım 2 hafta üst üste %70'i geçerse yarış 2 haftalık olur. 2 hafta üst üste %50'nin altında kalırsa hafif hafta gelir.</dd></dl></section></div>`}
-const EY={satranc:'satranç görevini bitirdi',spor:'spor yaptı',kitap:'kitap okudu',ingilizce:'yeni kelime öğrendi',kultur:'yeni bir şey öğrendi'};
-function vAkis(){const ev=[];for(let i=0;i<2;i++){const d=add(S.day,-i);for(const p of S.players)for(const[t,x]of Object.entries(log(p.id,d).t))ev.push({id:p.id+'.'+d+'.'+t,p,t,x,d,o:-i*1e6+x.s})}
+const EY={satranc:'satranç görevini bitirdi',spor:'spor yaptı',kitap:'kitap okudu',ingilizce:'yeni kelime öğrendi',kultur:'yeni bir şey öğrendi',film:'film izledi'};
+function vAkis(){const ev=[];for(let i=0;i<2;i++){const d=add(S.day,-i);for(const p of S.players)for(const[t,x]of Object.entries(log(p.id,d).t))ev.push({id:p.id+'.'+d+'.'+t,p,t,x,d,o:-i*1e6+x.s});for(const f of S.film)if(f.g===d){const p=S.players.find(p=>p.id===f.u);if(p)ev.push({id:p.id+'.'+d+'.film',p,t:'film',x:{v:`${f.ad} ${yildiz(f.p)}${f.y?' '+f.y:''}`},d,o:-i*1e6+f.s})}}
 ev.sort((a,b)=>b.o-a.o);
-return `<div style="padding-block:22px"><h2 style="font-size:26px;margin-bottom:8px">Kim ne yaptı?</h2>${ev.length?'':'<p>Henüz kayıt yok. İlk görevi yapan buraya düşer.</p>'}${ev.slice(0,18).map(e=>`<div class="ev"><p><b>${esc(e.p.ad)}</b> ${EY[e.t]}: ${esc(e.x.v)} <small style="color:var(--dim)">${e.d===S.day?'bugün':'dün'}</small></p>${LAF.map((f,i)=>{const k=S.react[e.id]||{},n=Object.values(k).filter(x=>x===i).length;return e.p.id===ME?(n?`<span class="laf">${f} ${n}</span>`:''):`<button data-r="${e.id}|${i}|${e.d}" aria-pressed="${k[ME]===i}">${f}${n?' '+n:''}</button>`}).join('')}</div>`).join('')}</div>`}
+return `<div style="padding-block:22px"><h2 style="font-size:26px;margin-bottom:8px">Kim ne yaptı?</h2>${ev.length?'':'<p>Henüz kayıt yok. İlk görevi yapan buraya düşer.</p>'}${ev.slice(0,30).map(e=>`<div class="ev"><p><b>${esc(e.p.ad)}</b> ${EY[e.t]}: ${esc(e.x.v)} <small style="color:var(--dim)">${e.d===S.day?'bugün':'dün'}</small></p>${(e.t==='film'?FLAF:LAF).map(([i,f])=>{const k=S.react[e.id]||{},n=Object.values(k).filter(x=>x===i).length;return e.p.id===ME?(n?`<span class="laf">${f} ${n}</span>`:''):`<button data-r="${e.id}|${i}|${e.d}" aria-pressed="${k[ME]===i}">${f}${n?' '+n:''}</button>`}).join('')}</div>`).join('')}</div>`}
 function vAyar(){const sus=me().sus===S.day;return `<div class="ayar"><h2>Ayarlar</h2>
 <div class="task"><div class="r"><div><h3>Bugün beni dürtmeyin</h3><p>Yarın kendiliğinden kapanır.</p></div><button data-sus aria-pressed="${sus}">${sus?'Açık':'Kapalı'}</button></div></div>
+<div class="task"><h3>İngilizce seviyem</h3><p>Günün kelimesi bu seviyeden gelir.</p>${sevSec()}</div>
+<div class="task"><h3>Kültür alanlarım</h3><p>En fazla 3 alan. Günün konusu bunlardan gelir.</p>${alanSecim()}</div>
 <div class="task"><div class="r"><div><h3>Görev sahneleri</h3><p>Görevi bitirince kendiliğinden oynar. Sadece bu cihaz için geçerli.</p></div><button data-sahneler aria-pressed="${!RM}">${RM?'Kapalı':'Açık'}</button></div></div>
 <div class="task"><div class="r"><div><h3>Yedek al</h3><p>Bütün grubun kayıtlarını tek dosya olarak indirir.</p></div><button data-yedek>İndir</button></div></div>
 <div class="task"><div class="r"><div><h3>Çıkış yap</h3><p>${esc(me().ad)} olarak giriş yaptın.</p></div><button data-cikis>Çıkış</button></div></div>
 <h2 style="margin-top:28px">Ana ekrana ekle</h2><dl><dt>iPhone</dt><dd>Siteyi Safari'de aç, paylaş düğmesine bas, "Ana Ekrana Ekle"yi seç.</dd><dt>Android</dt><dd>Chrome'da sağ üstteki üç noktaya bas, "Ana ekrana ekle"yi seç.</dd></dl>
-<h2 style="margin-top:28px">Kurallar</h2><dl><dt>Zincir</dt><dd>Günde en az 3 görev zinciri korur. Ayda 2 dondurma hakkın var, kaçırdığın günde kendiliğinden harcanır. Gün gece 04.00'te biter.</dd><dt>Yarış</dt><dd>Her görev 10 metre. Beşini de yaparsan +10 metre. Haftalık bitiş 210 metre, en uzağa giden kazanır.</dd><dt>Dürtme</dt><dd>21.00'den sonra 3 görevin altında kalan dürtülebilir. Uyanıp 3'e tamamlarsa ikiniz de 5 metre alırsınız.</dd><dt>Yarış süresi</dt><dd>Katılım 2 hafta üst üste %70'i geçerse yarış 2 haftalık olur, %50'nin altına düşerse haftalığa döner. Haftalıkta 2 hafta üst üste %50'nin altında kalırsa bitiş 140 metreye iner.</dd></dl></div>`}
+<h2 style="margin-top:28px">Kurallar</h2><dl><dt>Zincir</dt><dd>Günde en az 3 görev zinciri korur. Ayda 2 dondurma hakkın var, kaçırdığın günde kendiliğinden harcanır. Gün gece 04.00'te biter.</dd><dt>Yarış</dt><dd>Her görev 10 metre. Beşini de yaparsan +10 metre. Haftalık bitiş 210 metre, en uzağa giden kazanır.</dd><dt>Kitap</dt><dd>Kaldığın sayfayı yazarsın, en az 10 sayfa sayılır. Çok okumak fazla metre vermez ama kitabını bitirir, biten kitap vitrine girer.</dd><dt>İngilizce</dt><dd>Öğrendiğin kelime 1, 3 ve 7 gün sonra sana tekrar sorulur.</dd><dt>Dürtme</dt><dd>21.00'den sonra 3 görevin altında kalan dürtülebilir. Uyanıp 3'e tamamlarsa ikiniz de 5 metre alırsınız.</dd><dt>Yarış süresi</dt><dd>Katılım 2 hafta üst üste %70'i geçerse yarış 2 haftalık olur, %50'nin altına düşerse haftalığa döner. Haftalıkta 2 hafta üst üste %50'nin altında kalırsa bitiş 140 metreye iner.</dd></dl></div>`}
 function chrome(){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
 $('#date').textContent=fmt(S.day,{weekday:'long',day:'numeric',month:'long'});
 $('#stage').hidden=tab==='akis'||tab==='ayar';$('#stage').classList.toggle('tall',tab==='pist');$('#stage').classList.toggle('night',tab==='pist'?S.late:['spor','kultur'].includes(sahne));
 if(tab==='pist'){const r=yarislar().at(-1),o=sira(r);$('#ch').textContent=o[0].m>=r.fin?`${o[0].p.ad} bitişi geçti`:o[0].m?`${o[0].p.ad} önde`:'Herkes başlangıçta';$('#cp').textContent=`${r.deneme?'Deneme turu, ':''}bitiş ${r.fin} metre`;
 $('#sw').innerHTML=[['grup','Tüm pist'],['araba','Arabam']].map(([a,n])=>`<button data-cam="${a}" aria-pressed="${cam===a}">${n}</button>`).join('')}
-else{const c=total(me(),sahne),h=HEDEF[sahne],n=mod(c,h),f=Math.floor(c/h),son=notlar(me(),sahne).at(-1)||'';
-const[a,b]={satranc:[n===23?'Mat!':`${n}. hamle / 23`,'Ölümsüz Oyun, Londra 1851'],spor:[`${20+5*n} kilo`,`${n}. antrenman / 30, her gün 5 kilo artar`],kitap:[n===14?'Kitap bitti!':`${n}. gün / 14`,f?`Raftaki kitap: ${f}`:'14 günde bir kitap rafa girer'],ingilizce:[n===30?'Kule bitti!':`${n}. tuğla / 30`,son?`Son kelime: ${son.split(':')[0]}`:'Her kelime kuleye bir tuğla'],kultur:[n===30?'Harita açıldı!':`${n}. yer / 30`,'Her gün haritada yeni bir yer açılır']}[sahne];
-$('#ch').textContent=n?a:'Henüz başlamadı';$('#cp').textContent=b;
-$('#sw').innerHTML=(c?'<button data-replay>Tekrar izle</button>':'')+T.map(t=>`<button data-sahne="${t.id}" aria-pressed="${sahne===t.id}">${t.ad}</button>`).join('')}}
+else{const kt=aktif(),vt=bitenler(),c=sahne==='kitap'?S.kitap.length:total(me(),sahne),h=HEDEF[sahne],n=mod(c,h),son=notlar(me(),sahne).at(-1)||'';
+const[a,b]={satranc:[n===23?'Mat!':`${n}. hamle / 23`,'Ölümsüz Oyun, Londra 1851'],spor:[`${20+5*n} kilo`,`${n}. antrenman / 30, her gün 5 kilo artar`],kitap:[kt?kt.ad:vt.length?'Sıradaki kitabını seç':'Kitabını ekle',(kt?`${kt.sf} / ${kt.top} sayfa`:'Biten kitap rafa girer')+(vt.length?`, raftaki kitap: ${vt.length}`:'')],ingilizce:[n===30?'Kule bitti!':`${n}. tuğla / 30`,son?`Son kelime: ${son.split(':')[0]}`:'Her kelime kuleye bir tuğla'],kultur:[n===30?'Harita açıldı!':`${n}. yer / 30`,'Her gün haritada yeni bir yer açılır']}[sahne];
+$('#ch').textContent=n||sahne==='kitap'?a:'Henüz başlamadı';$('#cp').textContent=b;
+$('#sw').innerHTML=((sahne==='kitap'?sonOkuma():c)?'<button data-replay>Tekrar izle</button>':'')+T.map(t=>`<button data-sahne="${t.id}" aria-pressed="${sahne===t.id}">${t.ad}</button>`).join('')}}
 /* yeniden cizerken yarim kalan form silinmesin */
-function draw(){if(!me())return;const f=$('form.f'),id=f?.dataset.task,eski=f&&[...f.elements].map(x=>[x.value,x.checked]),odak=document.activeElement?.id,sec=odak&&document.activeElement.selectionStart;
+function draw(){if(!me())return;const f=$('form.f'),id=f?.dataset.task,eski=f&&Object.fromEntries([...f.elements].filter(x=>x.tagName==='INPUT').map(x=>[x.type==='radio'?x.name+x.value:x.id,[x.value,x.checked]])),odak=document.activeElement?.id,sec=odak&&document.activeElement.selectionStart;
 if(open&&log(ME,S.day).t[open])open=null;open??=T.find(t=>!log(ME,S.day).t[t.id])?.id??null;
 $('#view').innerHTML={gorev:vGorev,pist:vPist,akis:vAkis,ayar:vAyar}[tab]();const y=$('form.f');
-if(y&&y.dataset.task===id)[...y.elements].forEach((x,i)=>{if(x.tagName==='INPUT'&&eski[i]){x.value=eski[i][0];x.checked=eski[i][1]}});
+if(y&&y.dataset.task===id)[...y.elements].forEach(x=>{if(x.tagName!=='INPUT')return;const e=eski[x.type==='radio'?x.name+x.value:x.id];if(e){if(x.type!=='radio')x.value=e[0];x.checked=e[1]}});
 if(odak&&y){const o=document.getElementById(odak);if(o&&o!==document.activeElement&&y.contains(o)){o.focus({preventScroll:true});try{o.setSelectionRange(sec,sec)}catch{}}}
 chrome();G?.sync()}
 function go(t){tab=t;err='';history.replaceState(null,'','#'+t);draw()}
 /* ---------- OLAYLAR ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 if(d.tab)go(d.tab);
-else if(d.open){open=d.open;err='';sahne=open;draw();$('form.f input')?.focus({preventScroll:true})}
+else if(d.open){open=d.open;err='';uyari=null;birak=false;if(open!=='film')sahne=open;draw();$('form.f input')?.focus({preventScroll:true})}
+else if(d.undo==='kitap'&&log(ME,S.day).t.kitap?.b){const gun=S.day,x=log(ME,gun).t.kitap,k=S.kitap.find(k=>k.id===x.b);delete wlog(ME,gun).t.kitap;if(k){k.sf=Math.max(0,k.sf-x.n);k.bit=0;k.bir=false}open='kitap';draw();const{id,u,...kk}=k||{};(k?Veri.kitapGeri(gun,id,kk):Veri.geri(gun,'kitap')).catch(ters)}
+else if('birak' in d){if(!birak){birak=true;return draw()}birak=false;const k=aktif();if(k){k.bir=true;draw();Veri.kitapBirak(k.id).catch(ters)}}
+else if('filmsil' in d){const gun=S.day;S.film=S.film.filter(f=>!(f.u===ME&&f.g===gun));draw();Veri.filmSil(gun).catch(ters)}
+else if(d.sev){me().sev=d.sev;draw();Veri.ayar({sev:d.sev}).catch(ters)}
+else if(d.alan){const p=me();if(p.alan.includes(d.alan))p.alan=p.alan.filter(a=>a!==d.alan);else if(p.alan.length>2)return toast('En fazla 3 alan seçebilirsin. Önce birini kaldır.');else p.alan=[...p.alan,d.alan];if(tab==='gorev')alanSec=true;draw();Veri.ayar({alan:p.alan}).catch(ters)}
+else if('alantamam' in d){alanSec=false;draw()}
+else if(d.tek){const[w,c]=d.tek.split('|');tek[w]=c;draw();toast(w===c?'Doğru, hatırladın.':`Olmadı. ${w}: ${esc(SZ[w].tr)}`)}
+else if(d.gec){const p=me(),k=d.gec==='kelime',x=k?gunKelime():gunKonu();if(!x)return;uyari=null;err='';const y=k?{bil:[...p.bil,x.w].slice(-600),bild:S.day}:{atl:[...p.atl,x.ko].slice(-600),atld:S.day};Object.assign(p,y);draw();Veri.ayar(y).catch(ters)}
 else if(d.undo){const gun=S.day;delete wlog(ME,gun).t[d.undo];open=d.undo;draw();Veri.geri(gun,d.undo).catch(ters)}
 else if(d.sahne){sahne=d.sahne;draw()}
 else if(d.cam){cam=d.cam;G?.resetCam();chrome();G?.wake()}
 else if(b.id==='skip')G?.skip();
 else if('replay' in d)G?.play(sahne,null,true);
-else if('fikir' in d){fik++;$('#fikir').textContent=fikir()}
 else if(d.r){const[i,n,g]=d.r.split('|'),k=S.react[i]??={},y=k[ME]===+n?null:+n;if(y===null)delete k[ME];else k[ME]=y;draw();Veri.tepki(i,g,y).catch(ters)}
 else if(d.nudge){const p=S.players.find(x=>x.id===d.nudge),gun=S.day;wlog(p.id,gun).n.push(ME);draw();Veri.durt(p.id,gun).catch(ters);
 toast(`${esc(p.ad)} dürtüldü. <a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(p.ad+', zinciri bozuyorsun! Kalk, '+(R.zincir-cnt(p.id,gun))+' görevin kaldı. '+location.href.split('#')[0])}">WhatsApp'ta da yaz</a>`,8000)}
@@ -122,9 +163,15 @@ else if('cikis' in d)Veri.cikis()});
 /* sunucu kabul etmezse haber ver; canli kayit ekrani kendisi duzeltir */
 const ters=e=>{toast(esc(e.tr||'Kaydedilemedi, tekrar dene.'),6000);if(sonVeri)tazele()};
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
-const id=f.dataset.task;if(!id)return;const[v,er]=deger(id,new FormData(f));if(er){err=er;draw();return}
-err='';const gun=S.day,dk=saat().dk;wlog(ME,gun).t[id]={v,s:dk};Veri.gorev(gun,id,v,dk).catch(ters);const n=cnt(ME,S.day);open=T.find(t=>!log(ME,S.day).t[t.id])?.id;
-sahne=id;draw();const son=()=>toast(n===5?'Beşte beş! Bugün 60 metre.':n===3?'Zincir kurtuldu. +10 metre.':'+10 metre.');G?G.play(id,son):son()});
+const id=f.dataset.task;if(!id)return;gonder(id,f)});
+async function gonder(id,f){const[v,er,ek]=deger(id,new FormData(f));if(er){err=er;uyari=null;draw();return}
+const gun=S.day,dk=saat().dk;
+if(id==='ingilizce'&&uyari?.c!==v){const b=f.querySelector('.go');b.disabled=true;b.textContent='Kontrol ediliyor...';const l=await gramer(v.slice(v.indexOf(':')+2));if(S.day!==gun||log(ME,gun).t.ingilizce)return;if(l.length){uyari={c:v,l};err='';draw();return}}
+err='';uyari=null;
+if(id==='film'){const o={ad:v,p:ek.p,y:ek.y,s:dk};S.film.push({...o,u:ME,g:gun});open=null;draw();Veri.film(gun,o).catch(ters);return toast('Filmin akışa düştü.')}
+if(id==='kitap'){wlog(ME,gun).t.kitap={v,s:dk,n:ek.n,b:ek.id};const i=S.kitap.findIndex(k=>k.id===ek.id),y={id:ek.id,...ek.k};if(i<0)S.kitap.push(y);else S.kitap[i]=y;Veri.kitapOku(gun,v,dk,ek.id,ek.k,ek.n).catch(ters)}
+else{wlog(ME,gun).t[id]={v,s:dk};Veri.gorev(gun,id,v,dk).catch(ters)}
+const n=cnt(ME,gun);open=null;sahne=id;draw();const son=()=>toast(n===5?'Beşte beş! Bugün 60 metre.':n===3?'Zincir kurtuldu. +10 metre.':'+10 metre.');G?G.play(id,son):son()}
 addEventListener('keydown',e=>e.key==='Escape'&&G?.skip());
 addEventListener('hashchange',()=>{hash();draw()});
 /* sahneler varsayilan olarak oynar; cihaz basina Ayarlar'dan kapatilir */
@@ -193,16 +240,17 @@ const PW=2.5,PH=3.5,ptx=(()=>{const c=document.createElement('canvas');c.width=2
 const mPage=toon({map:ptx,color:0xfffaf0,side:t.DoubleSide,roughness:.9}),mEdge=M(0xeadfc6),cover=M(0xc92a1c);
 const SG=14,flip=new t.Mesh(new t.PlaneGeometry(PW,PH,SG,1),mPage);flip.castShadow=true;
 let lb,rb;{openG.add(box(PW*2+.3,.1,PH+.25,cover,0,-.22,0));lb=box(PW,1,PH,mEdge);rb=box(PW,1,PH,mEdge);openG.add(lb,rb,flip);for(const s of[-1,1]){const p=new t.Mesh(new t.PlaneGeometry(PW,PH),mPage);p.rotation.x=-Math.PI/2;p.receiveShadow=true;openG.add(p);(s<0?lb:rb).top=p}}
-const closed=(i)=>{const g=new t.Group(),m=M([0xc92a1c,0xf6d04d,0x2f66b8,0xf3efe4,0xd9682b][i%5]);g.add(box(.55,PH*.62,.12,m,0,0,0),box(.5,PH*.6,1.2,mEdge,0,0,-.05),box(.08,PH*.62,1.3,m,-.27,0,0),box(.08,PH*.62,1.3,m,.27,0,0),box(.55,PH*.62,.08,m,0,0,.64));return g};
+function sirt(ad,koyu){const c=document.createElement('canvas');c.width=96;c.height=440;const x=c.getContext('2d');x.translate(48,220);x.rotate(-Math.PI/2);x.fillStyle=koyu?'#26221f':'#fff';x.textAlign='center';x.textBaseline='middle';let b=46;const yz=b=>x.font=`700 ${b}px "Saira Condensed","Arial Narrow",sans-serif`;yz(b);while(b>28&&x.measureText(ad).width>410)yz(--b);while(ad.length>3&&x.measureText(ad).width>410)ad=ad.replace(/…$/,'').slice(0,-1)+'…';x.fillText(ad,0,2);const q=new t.CanvasTexture(c);q.encoding=t.sRGBEncoding;return q}
+const closed=(i,ad)=>{const g=new t.Group(),m=M([0xc92a1c,0xf6d04d,0x2f66b8,0xf3efe4,0xd9682b][i%5]);if(ad){const p=new t.Mesh(new t.PlaneGeometry(.44,2.02),new t.MeshBasicMaterial({map:sirt(ad,i%5===1||i%5===3),transparent:true}));p.position.z=.72;g.add(p)}g.add(box(.55,PH*.62,.12,m,0,0,0),box(.5,PH*.6,1.2,mEdge,0,0,-.05),box(.08,PH*.62,1.3,m,-.27,0,0),box(.08,PH*.62,1.3,m,.27,0,0),box(.55,PH*.62,.08,m,0,0,.64));return g};
 function thick(n){const L=.08+.5*n/14,Rr=.08+.5*(1-n/14);for(const[b,h,s]of[[lb,L,-1],[rb,Rr,1]]){b.scale.y=h;b.position.set(s*(PW/2+.02),-.17+h/2,0);b.top.position.set(s*(PW/2+.02),-.165+h,0)}return[L,Rr]}
 function bend(p,L,Rr){const a=flip.geometry.attributes.position,th=Math.PI*p,cu=1.1*Math.sin(th);let x=0,y=-.15+Rr+(L-Rr)*p;const st=PW/SG;for(let i=0;i<=SG;i++){for(const r of[0,1])a.setXYZ(r*(SG+1)+i,x,y,(r?1:-1)*PH/2);const q=th-cu*(i/SG-.35);x+=Math.cos(q)*st;y+=Math.abs(Math.sin(q))*st*.98}a.needsUpdate=true;flip.geometry.computeVertexNormals()}
-let flyB=null;function setBook(){if(flyB){B.s.remove(flyB);flyB=null}const b=total(me(),'kitap'),n=mod(b,14),full=Math.floor(b/14);shelfG.clear();for(let i=0;i<full;i++){const g=closed(i);g.position.set(3.8-(i%12)*.66,2.72,-5.6);shelfG.add(g)}openG.visible=n!==14;flip.visible=false;thick(n);openG.scale.setScalar(1);return n}
-function playBook(n){setBook();openG.visible=true;const[L,Rr]=thick(n-1);flip.visible=true;bend(0,L,Rr);const last=n===14&&shelfG.children.at(-1);if(last)last.visible=false;
-say(notlar(me(),'kitap').at(-1)||'','Sayfa çevriliyor');let w=0;shot=()=>[3.6-w*5.6,2.5+Math.sin(w*Math.PI)*1.1,4.3,.5-w,.4,0];
-seq([[900],[2600,p=>{w=ease(p);bend(ease(p),L,Rr);},()=>{flip.visible=false;thick(n)}],[1100]],()=>{
-if(!last){shot=null;say(`${n}. gün tamam`,`Kitabın bitmesine ${14-n} gün`);return seq([[1400]],finish)}
-say('Kitap bitti!','Rafa yerleşiyor');shot=null;flyB=closed(shelfG.children.length-1);B.s.add(flyB);let in2=false;
-seq([[2600,p=>{const q=ease(cl(p*3)),h=ease(cl((p-.5)*2));openG.scale.setScalar(Math.max(.01,1-q));flyB.scale.setScalar(.01+q*1.9-.91*h);flyB.position.set(last.position.x*h,.9+q*1.1+.72*h+Math.sin(h*Math.PI)*1.3,-5.6*h);flyB.rotation.set(0,(1-h)*(1.2+p*9),0);if(p>.5&&!in2){in2=true;shot=()=>[last.position.x*.6,3.6,2.5,last.position.x,2.6,-5.6]}},()=>{konfeti(B,1,7)}],[2200]],finish)})}
+let flyB=null;function setBook(){if(flyB){B.s.remove(flyB);flyB=null}const k=aktif(),bt=bitenler(),ilk=Math.max(0,bt.length-12);shelfG.clear();bt.slice(-12).forEach((b,i)=>{const g=closed(ilk+i,b.ad);g.kid=b.id;g.position.set(3.8-i*.69,2.72,-5.6);shelfG.add(g)});openG.visible=!!k;flip.visible=false;thick(k?14*k.sf/k.top:0);openG.scale.setScalar(1)}
+function playBook(){setBook();const x=sonOkuma();if(!x)return finish();const k=S.kitap.find(k=>k.id===x.b),f1=14*Math.min(1,k.sf/k.top),f0=14*Math.max(0,k.sf-x.n)/k.top;openG.visible=true;const[L,Rr]=thick(f0);flip.visible=true;bend(0,L,Rr);const last=k.bit&&shelfG.children.find(g=>g.kid===k.id);if(last)last.visible=false;
+say(k.ad,`${x.n} sayfa`);let w=0;shot=()=>[3.6-w*5.6,2.5+Math.sin(w*Math.PI)*1.1,4.3,.5-w,.4,0];
+seq([[900],[2600,p=>{w=ease(p);bend(w,L,Rr)},()=>{flip.visible=false;thick(f1)}],[1100]],()=>{
+if(!last){shot=null;say(`${k.sf} / ${k.top} sayfa`,`Bitmesine ${k.top-k.sf} sayfa kaldı`);return seq([[1500]],finish)}
+say('Kitap bitti!',`${k.ad} vitrine giriyor`);shot=null;flyB=closed(bitenler().indexOf(k),k.ad);B.s.add(flyB);let in2=false;
+seq([[2600,p=>{const q=ease(cl(p*3)),h=ease(cl((p-.5)*2));openG.scale.setScalar(Math.max(.01,1-q));flyB.scale.setScalar(.01+q*1.9-.91*h);flyB.position.set(last.position.x*h,.9+q*1.1+.72*h+Math.sin(h*Math.PI)*1.3,-5.6*h);flyB.rotation.set(0,(1-h)*(p*6.28),0);if(p>.5&&!in2){in2=true;shot=()=>[last.position.x*.6,3.4,1.2,last.position.x,2.6,-5.6]}}],[2400]],finish)})}
 /* spor: halterci */
 kw=KW.spor;
 const Y=world(0x3f63c8,7);const P3=(x,y,z)=>new t.Vector3(x,y,z),barG=new t.Group(),plG=new t.Group(),body={};{const f=mesh(new t.PlaneGeometry(80,40),M(0x26282d),0,-.12,0);f.rotation.x=-Math.PI/2;Y.s.add(f,box(8,.12,4.4,M(0xd79a55),0,-.06,.2),box(1.9,.14,4.4,M(0x1b1c20),-3.1,-.05,.2),box(1.9,.14,4.4,M(0x1b1c20),3.1,-.05,.2),box(80,.3,.2,M(0xffffff),0,1.5,-5.9),box(80,24,.4,M(0x3a5cc0),0,12,-6.2));
@@ -307,7 +355,7 @@ for(const a of[...anims]){if(!anims.includes(a))continue;const p=cl((now-a.t0)/a
 if(tab==='pist'){if(S.players.length>8&&(tek=!tek))return;track(now,S.players.length>8?Math.min(.05,dt*2):dt);rr.render(K.s,camr);return}
 if(now>until&&!busy)return;parts(dt);desk(dt);rr.render(SC[sahne].s,camr)}
 function finish(){if(!busy)return;anims=[];busy=false;shot=null;ps.forEach(m=>m.sc.remove(m));ps=[];kare.forEach(m=>m.material.opacity=0);$('#stage').classList.remove('cine');document.body.classList.remove('lock');$('#skip').hidden=true;hepsi();chrome();wake(600);const f=onEnd;onEnd=null;f?.()}
-const sayi=x=>mod(total(me(),x),HEDEF[x]);
+const sayi=x=>x==='kitap'?(sonOkuma()?1:0):mod(total(me(),x),HEDEF[x]);
 function hepsi(x=sahne){kw=KW[x];({satranc:()=>setBoard(sayi('satranc')),spor:setGym,kitap:setBook,ingilizce:()=>setTower(sayi('ingilizce')),kultur:()=>setMap(sayi('kultur'))})[x]()}
 function oyna(x,son,zorla){if(busy)finish();const n=sayi(x);if(!n||RM&&!zorla){hepsi();wake();return son?.()}busy=true;onEnd=son;kw=KW[x];yaw=0;$('#stage').classList.add('cine');document.body.classList.add('lock');$('#skip').hidden=false;$('#skip').focus({preventScroll:true});({satranc:playChess,spor:playGym,kitap:playBook,ingilizce:playTower,kultur:playMap})[x](n)}
 let px=null;cv.addEventListener('pointerdown',e=>{px=e.clientX;cv.setPointerCapture(e.pointerId)});cv.addEventListener('pointermove',e=>{if(px===null)return;yaw-=(e.clientX-px)*.008;if(busy)return;const lim=tab==='pist'||!['satranc','kultur'].includes(sahne)?.7:9;yaw=Math.max(-lim,Math.min(lim,yaw));px=e.clientX;wake()});for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>px=null);
@@ -329,7 +377,7 @@ dinle()}
 function dinle(){dur?.();Object.assign(S,saat());dur=Veri.izle(S.day,add(S.day,-30),add(S.day,-1),v=>{sonVeri=v;kur(v);if(!me())return;if(!$('#uygulama').hidden)return draw();
 $('#kapi').hidden=true;$('#uygulama').hidden=false;draw();if(!G)try{G=gl();G.sync()}catch(e){console.error(e);$('#cp').textContent='Bu cihaz 3D sahneyi açamadı. Görevler yine çalışır.'}},e=>toast(esc(e.tr),8000))}
 /* gun 04.00'te, durtme saati 21.00'de kendiliginden degisir */
-const tik=()=>{if(!sonVeri)return;const x=saat();if(x.day!==S.day){open=null;err='';dinle()}else if(x.late!==S.late){S.late=x.late;draw()}};
+const tik=()=>{if(!sonVeri)return;const x=saat();if(x.day!==S.day){open=null;err='';uyari=null;tek={};dinle()}else if(x.late!==S.late){S.late=x.late;draw()}};
 setInterval(tik,2e4);document.addEventListener('visibilitychange',()=>document.hidden||tik());
 Veri.oturum(id=>id?basla(id):kapi());
 }

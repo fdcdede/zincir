@@ -4,3 +4,6 @@ node_modules
 donustur.py
 ikon.js
 p*.png
+q*.png
+s*.png
+!src

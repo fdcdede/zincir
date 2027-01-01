@@ -25,13 +25,19 @@ service cloud.firestore {
         && request.resource.data.sus == ''
         && request.resource.data.kod == get(/databases/$(db)/documents/gizli/davet).data.kod;
       allow update: if giris() && ben() == id
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['c', 'sus'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['c', 'sus', 'sev', 'alan', 'bil', 'bild', 'atl', 'atld'])
+        && request.resource.data.get('sev', 'A1') in ['A1', 'A2', 'B1', 'B2', 'C1']
+        && request.resource.data.get('alan', []) is list && request.resource.data.get('alan', []).size() <= 3
+        && request.resource.data.get('bil', []) is list && request.resource.data.get('bil', []).size() <= 600
+        && request.resource.data.get('atl', []) is list && request.resource.data.get('atl', []).size() <= 600
+        && request.resource.data.get('bild', '') is string && request.resource.data.get('bild', '').size() <= 10
+        && request.resource.data.get('atld', '') is string && request.resource.data.get('atld', '').size() <= 10
         && request.resource.data.c is string && request.resource.data.c.matches('#[0-9a-f]{6}')
         && request.resource.data.sus is string && request.resource.data.sus.size() <= 10;
     }
 
     // Bir oyuncunun bir aylik gorevleri. Sadece kendin, sadece bugun.
-    function biri(x, k) { return !(k in x) || (x[k].keys().hasOnly(['v', 's']) && x[k].v is string && x[k].v.size() <= 220 && x[k].s is int); }
+    function biri(x, k) { return !(k in x) || (x[k].keys().hasOnly(['v', 's', 'n', 'b']) && x[k].v is string && x[k].v.size() <= 320 && x[k].s is int && x[k].get('n', 0) is int && x[k].get('b', '') is string && x[k].get('b', '').size() <= 80); }
     function gunTamam(x) {
       return x is map && x.keys().hasOnly(['satranc', 'spor', 'kitap', 'ingilizce', 'kultur'])
         && biri(x, 'satranc') && biri(x, 'spor') && biri(x, 'kitap') && biri(x, 'ingilizce') && biri(x, 'kultur');
@@ -59,11 +65,37 @@ service cloud.firestore {
         && exists(/databases/$(db)/documents/oyuncu/$(request.resource.data.to));
     }
 
+    // Kitaplar: herkes gorebilir, sadece sahibi yazar
+    function kitapTamam() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['u', 'ad', 'top', 'sf', 'bas', 'bit', 'bir']) && d.u == ben()
+        && d.ad is string && d.ad.size() >= 1 && d.ad.size() <= 80
+        && d.top is int && d.top >= 1 && d.top <= 5000 && d.sf is int && d.sf >= 0 && d.sf <= d.top
+        && d.bas is int && d.bit is int && d.bir is bool;
+    }
+    match /kitap/{k} {
+      allow read: if uye();
+      allow create: if uye() && kitapTamam() && k.matches(ben() + '_[0-9]+');
+      allow update: if uye() && kitapTamam() && resource.data.u == ben();
+    }
+
+    // Film: kisi basina gunde 1
+    match /film/{k} {
+      allow read: if uye();
+      allow create, update: if uye() && k == ben() + '_' + string(sayi())
+        && request.resource.data.keys().hasOnly(['u', 'd', 'ad', 'p', 'y', 's'])
+        && request.resource.data.u == ben() && request.resource.data.d == sayi()
+        && request.resource.data.ad is string && request.resource.data.ad.size() >= 1 && request.resource.data.ad.size() <= 80
+        && request.resource.data.p is int && request.resource.data.p >= 1 && request.resource.data.p <= 5
+        && request.resource.data.y is string && request.resource.data.y.size() <= 200 && request.resource.data.s is int;
+      allow delete: if uye() && resource.data.u == ben() && resource.data.d == sayi();
+    }
+
     match /tepki/{k} {
       allow read: if uye();
       allow create, update: if uye()
         && request.resource.data.keys().hasOnly(['e', 'f', 'd', 'n'])
-        && request.resource.data.f == ben() && request.resource.data.n is int && request.resource.data.n >= 0 && request.resource.data.n <= 2
+        && request.resource.data.f == ben() && request.resource.data.n is int && request.resource.data.n >= 0 && request.resource.data.n <= 3
         && request.resource.data.d is int && request.resource.data.e is string && request.resource.data.e.size() <= 80
         && k == request.resource.data.e + '_' + ben();
       allow delete: if uye() && resource.data.f == ben();

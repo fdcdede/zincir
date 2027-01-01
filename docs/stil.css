@@ -83,3 +83,9 @@ body.lock{overflow:hidden}
 @media(max-width:400px){.tabs button{font-size:15px}}
 .stage.tall .cap{background:#fff;color:#191a1c;padding:8px 12px;border-radius:8px}.stage.tall.cine .cap{background:none}
 .tag i{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid #fff;margin-right:5px}
+.oz{margin:0;font-size:16px;color:var(--ink)}form.f .row button,.ayar .row button{font-weight:500}.row button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.ayar .row{margin-top:10px}
+.kart{background:var(--soft);border-radius:10px;padding:14px;display:grid;gap:2px}.kart b{font:700 30px/1.1 "Saira Condensed","Arial Narrow",sans-serif;overflow-wrap:anywhere}.kart span{font-size:17px}.kart i{color:var(--dim);font-size:15px}
+.tekrar p{margin:0 0 8px}.row button.dogru{background:#1d7a3c;color:#fff;opacity:1}.row button.yanlis{background:var(--red);color:#fff;opacity:1}
+.uyar{background:var(--yel);color:#191a1c;border-radius:10px;padding:12px 14px}.uyar p{margin:4px 0 0}
+.puan{border:0;padding:0;margin:0;display:flex;gap:6px;flex-wrap:wrap}.puan legend{font-size:14px;color:var(--dim);padding:0 0 4px}.puan label{position:relative;width:48px;height:44px}.puan input{position:absolute;inset:0;opacity:0;cursor:pointer}.puan span{position:absolute;inset:0;display:grid;place-items:center;border-radius:8px;background:var(--soft);color:var(--ink);font-size:17px;font-weight:600;pointer-events:none}.puan input:checked+span{background:var(--yel);color:#191a1c}.puan input:focus-visible+span{outline:3px solid var(--ink)}
+.ara{font-size:26px;margin:26px 0 8px}.vitrin{list-style:none;margin:0 0 20px;padding:0}.vitrin li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:10px 0}.vitrin b{overflow-wrap:anywhere}.vitrin span{color:var(--dim);flex:none}a{color:inherit}

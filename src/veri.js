@@ -1,7 +1,7 @@
 // Veri katmani: Firebase ile konusan tek dosya. Uygulama sadece window.Veri'yi kullanir.
 import {initializeApp} from 'firebase/app';
 import {initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, deleteUser} from 'firebase/auth';
-import {initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, query, where, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, getDocs, serverTimestamp, deleteField} from 'firebase/firestore';
+import {initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, query, where, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, getDocs, serverTimestamp, deleteField, writeBatch} from 'firebase/firestore';
 
 // Bu degerler sifre degildir; sitenin hangi projeye baglanacagini soyler. Korumayi firestore.rules yapar.
 const app = initializeApp({
@@ -71,23 +71,32 @@ window.Veri = {
   izle(bugun, otuzGunOnce, dun, cb, hataCb) {
     const s = {}, dur = [], ekle = (ad, q) => dur.push(onSnapshot(q, r => {
       s[ad] = r.docs.map(d => ({id: d.id, ...d.data({serverTimestamps: 'estimate'})}));
-      if (s.oyuncu && s.ay && s.durt && s.tepki) cb({...s, oyuncu: s.oyuncu.map(o => ({...o, j: new Date(o.j.toMillis() - 36e5).toISOString().slice(0, 10)}))});
+      if (s.oyuncu && s.ay && s.durt && s.tepki && s.kitap && s.film) cb({...s, oyuncu: s.oyuncu.map(o => ({...o, j: new Date(o.j.toMillis() - 36e5).toISOString().slice(0, 10)}))});
     }, e => hataCb(cevir(e))));
     ekle('oyuncu', collection(db, 'oyuncu'));
     ekle('ay', collection(db, 'ay'));
     ekle('durt', query(collection(db, 'durt'), where('d', '>=', sayi(otuzGunOnce))));
     ekle('tepki', query(collection(db, 'tepki'), where('d', '>=', sayi(dun))));
+    ekle('kitap', query(collection(db, 'kitap'), where('u', '==', ben())));
+    ekle('film', query(collection(db, 'film'), where('d', '>=', sayi(dun))));
     return () => dur.forEach(f => f());
   },
 
-  gorev: sar((g, t, v, sn) => setDoc(doc(db, 'ay', ben() + '_' + ay(g)), {u: ben(), m: ay(g), g: {[gun(g)]: {[t]: {v, s: sn}}}}, {merge: true})),
+  // ek: kitap gorevinde okunan sayfa (n) ve kitap kimligi (b)
+  gorev: sar((g, t, v, sn, ek = {}) => setDoc(doc(db, 'ay', ben() + '_' + ay(g)), {u: ben(), m: ay(g), g: {[gun(g)]: {[t]: {v, s: sn, ...ek}}}}, {merge: true})),
+  // Kitap ve gorev birlikte yazilir: ya ikisi de olur ya hicbiri (batch)
+  kitapOku: sar((g, v, sn, id, k, n) => { const b = writeBatch(db); b.set(doc(db, 'kitap', id), {...k, u: ben()}); b.set(doc(db, 'ay', ben() + '_' + ay(g)), {u: ben(), m: ay(g), g: {[gun(g)]: {kitap: {v, s: sn, n, b: id}}}}, {merge: true}); return b.commit(); }),
+  kitapGeri: sar((g, id, k) => { const b = writeBatch(db); b.set(doc(db, 'kitap', id), {...k, u: ben()}); b.update(doc(db, 'ay', ben() + '_' + ay(g)), {[`g.${gun(g)}.kitap`]: deleteField()}); return b.commit(); }),
+  kitapBirak: sar(id => updateDoc(doc(db, 'kitap', id), {bir: true})),
+  film: sar((g, o) => setDoc(doc(db, 'film', ben() + '_' + sayi(g)), {...o, u: ben(), d: sayi(g)})),
+  filmSil: sar(g => deleteDoc(doc(db, 'film', ben() + '_' + sayi(g)))),
   geri: sar((g, t) => updateDoc(doc(db, 'ay', ben() + '_' + ay(g)), {[`g.${gun(g)}.${t}`]: deleteField()})),
   durt: sar((to, g) => setDoc(doc(db, 'durt', `${to}_${sayi(g)}_${ben()}`), {to, f: ben(), d: sayi(g)})),
   tepki: sar((e, g, n) => { const r = doc(db, 'tepki', e + '_' + ben()); return n === null ? deleteDoc(r) : setDoc(r, {e, f: ben(), d: sayi(g), n}); }),
   ayar: sar(o => updateDoc(doc(db, 'oyuncu', ben()), o)),
   yedek: sar(async () => {
     const o = {alindi: new Date().toISOString()};
-    for (const k of ['oyuncu', 'ay', 'durt', 'tepki']) o[k] = (await getDocs(collection(db, k))).docs.map(d => { const x = d.data(); delete x.kod; if (x.j) x.j = x.j.toDate().toISOString(); return {id: d.id, ...x}; });
+    for (const k of ['oyuncu', 'ay', 'durt', 'tepki', 'kitap', 'film']) o[k] = (await getDocs(collection(db, k))).docs.map(d => { const x = d.data(); delete x.kod; if (x.j) x.j = x.j.toDate().toISOString(); return {id: d.id, ...x}; });
     return o;
   })
 };
