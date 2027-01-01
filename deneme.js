@@ -10,7 +10,7 @@ await A.click('[data-kip=kayit]');await A.fill('#k-ad','Furkan');await A.fill('#
 await A.fill('#k-kod','abc');await A.click('#k-git');await A.waitForSelector('#uygulama:not([hidden])');await A.waitForTimeout(1500);await A.screenshot({path:'s3.png'});
 ok(await A.isVisible('form[data-task=satranc]'),'ilk gorev acik');
 const Bp=await ac('2027-01-02T20:00:00+03:00');await Bp.click('[data-kip=kayit]');await Bp.fill('#k-ad','Kaan');await Bp.fill('#k-sifre','gizli456');await Bp.fill('#k-kod','abc');await Bp.click('#renkler label:nth-child(3)');await Bp.click('#k-git');await Bp.waitForSelector('#uygulama:not([hidden])');
-await A.bringToFront();await A.click('[data-open=ingilizce]');await A.fill('#f-kel','bridge');
+await A.bringToFront();await A.click('[data-open=kultur]');const fk=new Set;for(let i=0;i<8;i++){fk.add(await A.textContent('#fikir'));await A.click('[data-fikir]')}ok(fk.size===8&&![...fk].some(x=>!x||x==='undefined'),'8 fikir de sirayla geldi');await A.click('[data-open=ingilizce]');await A.fill('#f-kel','bridge');
 await Bp.bringToFront();for(const t of['satranc','spor']){if(await Bp.$('[data-open='+t+']'))await Bp.click('[data-open='+t+']');await Bp.click('form.f .go');await Bp.waitForTimeout(400);ok(await Bp.$('.cine'),t+' sahnesi kendiliginden oynadi');await gec(Bp);await Bp.waitForTimeout(200)}
 await A.bringToFront();await A.waitForTimeout(500);ok(await A.inputValue('#f-kel')==='bridge','baskasi kayit girince yarim form silinmedi');
 await A.click('#t-pist');await A.waitForTimeout(2500);const pi=await A.textContent('#view');ok(pi.includes('Kaan')&&pi.includes('20 m'),'Kaan\'in 20 metresi Furkan\'da goruldu');ok(pi.includes('Deneme turu'),'deneme turu yazisi');await A.screenshot({path:'s4.png'});

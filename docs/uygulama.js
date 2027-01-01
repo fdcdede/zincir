@@ -9,6 +9,8 @@ const T=[
 {id:'ingilizce',ad:'İngilizce',kural:'1 yeni kelime ve onunla 1 cümle'},
 {id:'kultur',ad:'Kültür',kural:'Yeni 1 şey ve tek cümle not'}];
 const FIKIR=['Bir tablo ve hikâyesi','Bir ülke ve başkenti','Bir mitoloji karakteri','Bir klasik müzik eseri','Bir bilim insanı','Bir felsefe kavramı','Bir tarihî olay','Bir mimari yapı'];
+/* 4 Ocak'tan once gun farki eksi cikar; listeden tasmasin diye arti yapilir */
+const fikir=()=>{const n=FIKIR.length;return FIKIR[((diff(R.basla,S.day)+fik)%n+n)%n]};
 const LAF=['Helal','Yalan söyleme lan','Sıra sende'];
 const COL=['#e2331f','#ffc928','#2f7de0','#f3f3ef','#23a094','#f27fb2','#7a4fd0','#ff8a1f','#3b3e45','#8ccf3f'];
 const UCI='e2e4 e7e5 f2f4 e5f4 f1c4 d8h4 e1f1 b7b5 c4b5 g8f6 g1f3 h4h6 d2d3 f6h5 f3h4 h6g5 h4f5 c7c6 g2g4 h5f6 h1g1 c6b5 h2h4 g5g6 h4h5 g6g5 d1f3 f6g8 c1f4 g5f6 b1c3 f8c5 c3d5 f6b2 f4d6 c5g1 e4e5 b2a1 f1e2 b8a6 f5g7 e8d8 f3f6 g8f6 d6e7'.split(' ');
@@ -54,7 +56,7 @@ satranc:()=>`<div class="seg"><label><input type="radio" name="v" value="1 maç"
 spor:()=>`<label for="f-dk">Kaç dakika?<input id="f-dk" name="dk" type="number" inputmode="numeric" min="1" max="600" value="15"></label><label for="f-tur">Ne yaptın?<input id="f-tur" name="tur" maxlength="40" placeholder="şınav, yürüyüş, ağırlık"></label>`,
 kitap:()=>`<label for="f-sf">Kaç sayfa?<input id="f-sf" name="sf" type="number" inputmode="numeric" min="1" max="1000" value="10"></label>`,
 ingilizce:()=>`<label for="f-kel">Yeni kelime<input id="f-kel" name="kel" maxlength="40" placeholder="stubborn" autocapitalize="off"></label><label for="f-cum">O kelimeyle bir cümle<input id="f-cum" name="cum" maxlength="160" placeholder="He is too stubborn to quit."></label>`,
-kultur:()=>`<div class="row"><span style="align-self:center;flex:1">Bugünün fikri: <b id="fikir">${FIKIR[(diff(R.basla,S.day)+fik)%8]}</b></span><button type="button" data-fikir>Başka fikir</button></div><label for="f-not">Ne öğrendin?<input id="f-not" name="not" maxlength="160" placeholder="Tek cümle yeter"></label>`};
+kultur:()=>`<div class="row"><span style="align-self:center;flex:1">Bugünün fikri: <b id="fikir">${fikir()}</b></span><button type="button" data-fikir>Başka fikir</button></div><label for="f-not">Ne öğrendin?<input id="f-not" name="not" maxlength="160" placeholder="Tek cümle yeter"></label>`};
 function deger(id,f){const g=n=>(f.get(n)||'').trim();
 if(id==='satranc')return[g('v')];
 if(id==='spor')return+g('dk')>=15?[`${+g('dk')} dk ${g('tur')||'spor'}`]:[,'En az 15 dakika gerekiyor.'];
@@ -109,7 +111,7 @@ else if(d.sahne){sahne=d.sahne;draw()}
 else if(d.cam){cam=d.cam;G?.resetCam();chrome();G?.wake()}
 else if(b.id==='skip')G?.skip();
 else if('replay' in d)G?.play(sahne,null,true);
-else if('fikir' in d){fik++;$('#fikir').textContent=FIKIR[(diff(R.basla,S.day)+fik)%8]}
+else if('fikir' in d){fik++;$('#fikir').textContent=fikir()}
 else if(d.r){const[i,n,g]=d.r.split('|'),k=S.react[i]??={},y=k[ME]===+n?null:+n;if(y===null)delete k[ME];else k[ME]=y;draw();Veri.tepki(i,g,y).catch(ters)}
 else if(d.nudge){const p=S.players.find(x=>x.id===d.nudge),gun=S.day;wlog(p.id,gun).n.push(ME);draw();Veri.durt(p.id,gun).catch(ters);
 toast(`${esc(p.ad)} dürtüldü. <a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(p.ad+', zinciri bozuyorsun! Kalk, '+(R.zincir-cnt(p.id,gun))+' görevin kaldı. '+location.href.split('#')[0])}">WhatsApp'ta da yaz</a>`,8000)}
