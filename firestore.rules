@@ -103,6 +103,45 @@ service cloud.firestore {
         && request.resource.data.n is string && request.resource.data.n.size() <= 10;
     }
 
+    // Boss: kisi basina haftada bir kayit, h = savasin pazartesisi
+    function hg() { return t().dayOfWeek(); }
+    function gunSonra(n) { let x = t() + duration.value(n, 'd'); return x.year() * 10000 + x.month() * 100 + x.day(); }
+    function bossEski() { return resource == null ? {} : resource.data; }
+    function bossDegisen() { return request.resource.data.diff(bossEski()).affectedKeys(); }
+    function bossBugun(x) { return request.resource.data.get(x, {}) is map && request.resource.data.get(x, {}).diff(bossEski().get(x, {})).affectedKeys().hasOnly([string(hg())]); }
+    function bossVurus(x) { return !(string(hg()) in x) || (x[string(hg())].keys().hasOnly(['n', 's']) && x[string(hg())].n is int && x[string(hg())].n >= 1 && x[string(hg())].n <= 100000 && x[string(hg())].s is int); }
+    function bossOneri(o) { return o.keys().hasOnly(['ad', 'n', 'br']) && o.ad is string && o.ad.size() >= 3 && o.ad.size() <= 40 && o.n is int && o.n >= 1 && o.n <= 100000 && o.br is string && o.br.size() >= 1 && o.br.size() <= 12; }
+    function bossSekil(k) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['u', 'h', 'v', 'k', 'vg', 'o', 'oy', 'a', 'y', 'f', 'c'])
+        && d.u == ben() && d.h is int && k == ben() + '_' + string(d.h)
+        && d.get('v', false) is bool && d.get('k', 0) in [0, 1, 2, 3] && d.get('vg', 0) in [0, 1, 2, 3]
+        && d.get('f', 0) in [0, 15] && d.get('c', 0) is int && d.get('c', 0) >= 0 && d.get('c', 0) <= 120
+        && d.get('oy', []) is list && d.get('oy', []).size() <= 2;
+    }
+    // cuma-cumartesi oneri; pazar oy ve soz
+    function bossHazirlik() {
+      let d = request.resource.data;
+      return d.h == gunSonra(8 - hg()) && (
+        (hg() in [5, 6] && bossDegisen().hasOnly(['u', 'h', 'o']) && bossOneri(d.o))
+        || (hg() == 7 && bossDegisen().hasOnly(['u', 'h', 'v', 'vg', 'oy', 'c']) && d.get('vg', 0) == 0));
+    }
+    // savas haftasi: soz veren sadece bugune vurur; gec katilma carsambaya kadar
+    function bossSavas() {
+      let d = request.resource.data;
+      return d.h == gunSonra(1 - hg()) && d.get('v', false) == true
+        && bossDegisen().hasOnly(['u', 'h', 'v', 'vg', 'k', 'a', 'y', 'f', 'c'])
+        && (bossDegisen().hasAny(['v', 'vg']) ? hg() <= 3 && d.vg == hg() : true)
+        && bossBugun('a') && bossVurus(d.get('a', {}))
+        && bossBugun('y') && d.get('y', {}).get(string(hg()), 0) in [0, 5, 10, 15];
+    }
+    match /boss/{k} {
+      allow read: if uye();
+      allow create, update: if uye() && bossSekil(k) && (bossHazirlik() || bossSavas());
+      // ilk savastan onceki deneme kaydi silinebilir
+      allow delete: if uye() && resource.data.u == ben() && resource.data.h < 20270111;
+    }
+
     match /tepki/{k} {
       allow read: if uye();
       allow create, update: if uye()

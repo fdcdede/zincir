@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Zincir">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="ikon-192.png"><link rel="apple-touch-icon" href="ikon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600&family=Saira+Condensed:wght@600;700&display=swap">
-<link rel="stylesheet" href="stil.css?v=9"></head><body>
+<link rel="stylesheet" href="stil.css?v=10"></head><body>
 <div id="kapi"><div><h1>Zincir</h1><p>Her gün beş görev, hep birlikte.</p><p id="bekle">Yükleniyor...</p>
 <form id="k-form" hidden novalidate><div class="iki"><button type="button" data-kip="giris">Giriş yap</button><button type="button" data-kip="kayit">İlk kez katıl</button></div>
 <label for="k-ad">Takma ad<input id="k-ad" maxlength="14" autocomplete="username" autocapitalize="words"></label>
@@ -15,13 +15,14 @@
 <p class="err" id="k-err" role="alert" hidden></p><button class="go" id="k-git">Giriş yap</button></form></div></div>
 <div id="uygulama" hidden>
 <header class="top band"><div class="in"><h1>Zincir</h1>
-<div class="tabs" role="tablist"><button role="tab" id="t-gorev" data-tab="gorev">Görevler</button><button role="tab" id="t-pist" data-tab="pist">Pist</button><button role="tab" id="t-akis" data-tab="akis">Akış</button><button role="tab" id="t-ayar" data-tab="ayar">Ayarlar</button></div>
+<div class="tabs" role="tablist"><button role="tab" id="t-gorev" data-tab="gorev">Görevler</button><button role="tab" id="t-pist" data-tab="pist">Pist</button><button role="tab" id="t-boss" data-tab="boss">Boss</button><button role="tab" id="t-akis" data-tab="akis">Akış</button><button role="tab" id="t-ayar" data-tab="ayar">Ayarlar</button></div>
 <span class="date" id="date"></span></div></header>
 <main>
 <div class="stage" id="stage"><canvas id="cv" aria-label="3D sahne"></canvas><div id="tags"></div><div class="cap"><h2 id="ch"></h2><p id="cp"></p></div><div class="sw" id="sw"></div><button id="skip" hidden>Geç</button></div>
+<div class="stage tall" id="arena" hidden><iframe id="af" title="Boss arenası"></iframe><button id="konus" data-konustur>Konuştur</button></div>
 <div class="band"><div class="in" id="view"></div></div>
 
 </main>
 </div>
 <div id="toast" role="status" hidden></div>
-<script src="three.min.js"></script><script src="icerik.js?v=9"></script><script src="veri.js?v=9"></script><script src="uygulama.js?v=9"></script></body></html>
+<script src="three.min.js"></script><script src="icerik.js?v=10"></script><script src="veri.js?v=10"></script><script src="uygulama.js?v=10"></script></body></html>

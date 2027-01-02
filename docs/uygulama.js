@@ -1,7 +1,7 @@
 {
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /* ---------- KURALLAR: sayilar tek yerde ---------- */
-const R={zincir:3,metre:10,tam:10,durt:5,don:2,ust:.7,alt:.5,haftalik:210,ikiHafta:420,hafif:140,max:20,basla:'2027-01-04'};
+const SURUM=10,R={zincir:3,metre:10,tam:10,durt:5,don:2,ust:.7,alt:.5,haftalik:210,ikiHafta:420,hafif:140,max:20,basla:'2027-01-04'};
 const T=[
 {id:'satranc',ad:'Satranç',kural:'1 maç ya da 5 bulmaca'},
 {id:'spor',ad:'Spor',kural:'En az 15 dakika, türü serbest'},
@@ -29,7 +29,7 @@ const UCI='e2e4 e7e5 f2f4 e5f4 f1c4 d8h4 e1f1 b7b5 c4b5 g8f6 g1f3 h4h6 d2d3 f6h5
 const D=86400000,ms=k=>Date.parse(k+'T00:00:00Z'),key=t=>new Date(t).toISOString().slice(0,10),add=(k,n)=>key(ms(k)+n*D),diff=(a,b)=>Math.round((ms(b)-ms(a))/D);
 const fmt=(k,o)=>new Intl.DateTimeFormat('tr-TR',{timeZone:'UTC',...o}).format(ms(k));
 /* ---------- VERI ---------- */
-let S={day:'',late:false,players:[],logs:{},react:{},kitap:[],film:[],yan:[]},ME=null;
+let S={day:'',late:false,players:[],logs:{},react:{},kitap:[],film:[],yan:[],boss:[]},ME=null;
 const rnd=(...a)=>{let h=2166136261;for(const c of a.join('|')){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}h^=h>>>13;h=Math.imul(h,1540483477);h^=h>>>15;return(h>>>0)/4294967296};
 const log=(p,d)=>S.logs[p+'_'+d]||{t:{},n:[]};
 const wlog=(p,d)=>S.logs[p+'_'+d]??={t:{},n:[]};
@@ -42,7 +42,7 @@ function kur(v){S.players=v.oyuncu.map(o=>({id:o.id,ad:o.ad,c:o.c,j:o.j,sus:o.su
 S.logs={};for(const a of v.ay){const[y,m]=a.m.split('-');for(const[g,x]of Object.entries(a.g||{}))wlog(a.u,`${y}-${m.padStart(2,0)}-${g.padStart(2,0)}`).t=x}
 for(const d of v.durt){const k=String(d.d);wlog(d.to,`${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6)}`).n.push(d.f)}
 S.kitap=v.kitap.map(k=>({...k})).sort((a,b)=>a.id<b.id?-1:1);S.film=v.film.map(f=>{const k=String(f.d);return{...f,g:`${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6)}`}});
-S.yan=v.yan.map(y=>({...y}));
+S.yan=v.yan.map(y=>({...y}));S.boss=v.boss.map(b=>({...b}));
 S.react={};for(const t of v.tepki)(S.react[t.e]??={})[t.f]=t.n}
 const me=()=>S.players.find(p=>p.id===ME);
 /* ---------- YARIS TAKVIMI: katilima gore 1 ya da 2 hafta ---------- */
@@ -67,9 +67,82 @@ const sonOkuma=()=>gunlerim().map(t=>t.kitap).filter(x=>x?.b&&S.kitap.some(k=>k.
 const yanGun=g=>{const i=diff(DENEME,g)*3;return[0,1,2].map(k=>YAN[(i+k)%YAN.length])};
 const yanim=()=>S.yan.find(y=>y.u===ME&&y.d===gunSayi(S.day))||{y:[],e:'',n:''};
 const yanBugun=()=>{const k=yanim();return yanGun(S.day).map(x=>x.id===k.e?YAN.find(y=>y.id===k.n)||x:x)};
-function yanYaz(o){const gun=S.day,d=gunSayi(gun);S.yan=S.yan.filter(y=>!(y.u===ME&&y.d===d));S.yan.push({...o,u:ME,d});draw();Veri.yan(gun,o).catch(ters)}
+function yanYaz(o){const gun=S.day,d=gunSayi(gun);S.yan=S.yan.filter(y=>!(y.u===ME&&y.d===d));S.yan.push({...o,u:ME,d});draw();Veri.yan(gun,o).catch(ters);bossEsle()}
 /* ilk savastan onceki hafta biriken vurus; kisi basina siniri var ki Hirt savas baslamadan olmesin */
 function cephane(){const a=gunSayi(R.basla),b=gunSayi(CEP.boss),ic=d=>d>=a&&d<b;let n=0;for(const y of S.yan)if(ic(y.d))n+=y.y.length*CEP.yan;n+=new Set(S.film.filter(f=>ic(f.d)).map(f=>f.u)).size*CEP.film;const ust=S.players.length*CEP.kisi;return{n:Math.min(n,ust),ust}}
+/* ---------- BOSS: hafta pazartesi baslar; herkesin hasari kendi kaydinda ---------- */
+const ILK=CEP.boss,BL=[{ad:'Hırt',sec:1,g:10,can:140},{ad:'Tırrek',sec:2,g:15,can:175},{ad:'Okey Dayı',sec:3,g:20,can:210},{ad:'Diva',sec:0,g:30,can:280}];
+const hGun=d=>(new Date(ms(d)).getUTCDay()+6)%7+1,pzt=d=>add(d,1-hGun(d));
+const bDoc=h=>S.boss.filter(b=>b.h===gunSayi(h)&&S.players.some(p=>p.id===b.u)),benimB=h=>S.boss.find(b=>b.h===gunSayi(h)&&b.u===ME)||{};
+const varlar=h=>bDoc(h).filter(b=>b.v===true),grupSay=h=>S.players.filter(p=>p.j<h).length;
+/* savas olmasi icin en az 3 kisi ve grubun yarisi; haftanin icinde katilan (vg) bu sayiya girmez */
+const oldu=h=>{const n=varlar(h).filter(b=>!b.vg).length;return h>=ILK&&n>=3&&n*2>=grupSay(h)};
+const ayni=(a,b)=>a.trim().toLocaleLowerCase('tr')===b.trim().toLocaleLowerCase('tr');
+/* haftanin vurus gorevi: ilk hafta sabit, sonra oylama. Ayni gorev ust uste gelemez */
+function oneriler(h){const o=add(h,-7),y=oldu(o)?gorevi(o).ad:'';return bDoc(h).filter(b=>b.o&&!ayni(b.o.ad,y)).map(b=>({...b.o,u:b.u,oy:bDoc(h).filter(x=>x.oy?.includes(b.u)).length})).sort((a,b)=>b.oy-a.oy||rnd(h,a.u)-rnd(h,b.u))}
+function gorevi(h){return(h>ILK&&oneriler(h)[0])||{ad:'Aktif dakika',n:20,br:'dakika'}}
+/* kademe: yenince bir ust boss, yenemezsek ayni boss */
+function kad(h){const k=bDoc(h).find(b=>Number.isInteger(b.k))?.k;if(k!==undefined)return k;if(h<=ILK)return 0;const o=add(h,-7);return oldu(o)&&savasi(o).win?(kad(o)+1)%4:kad(o)}
+function savasi(h){const k=kad(h),l=BL[k],q=gorevi(h),can=Math.round(varlar(h).reduce((s,b)=>s+l.can*(b.vg?(8-b.vg)/7:1),0));
+const kat=varlar(h).map(b=>{const a=Object.entries(b.a||{}).map(([g,x])=>[g,Math.round(l.g*Math.min(x.n/q.n,1.5))]),y=Object.values(b.y||{}).reduce((s,x)=>s+x,0);return{p:S.players.find(p=>p.id===b.u),b,ana:a.reduce((s,x)=>s+x[1],0),yan:y+(b.f||0),gun:new Set([...a.filter(x=>x[1]).map(x=>x[0]),...Object.entries(b.y||{}).filter(x=>x[1]).map(x=>x[0])]).size}}).sort((a,b)=>b.gun-a.gun||rnd(h,a.b.u)-rnd(h,b.b.u));
+const cep=h===ILK?Math.min(Math.round(can*.2),varlar(h).reduce((s,b)=>s+(b.c||0),0)):0,has=cep+kat.reduce((s,x)=>s+x.ana+x.yan,0);return{h,k,l,q,can,kat,cep,has,win:can>0&&has>=can}}
+/* birlestirerek yazar: once ekrana, sonra sunucuya */
+function bossYaz(h,o){const d=gunSayi(h);let b=S.boss.find(b=>b.u===ME&&b.h===d);if(!b)S.boss.push(b={u:ME,h:d});for(const[k,v]of Object.entries(o))b[k]=k==='a'||k==='y'?{...b[k],...v}:v;draw();Veri.boss(h,o).catch(ters)}
+const haftaFilm=h=>S.film.some(f=>f.u===ME&&f.g>=h&&f.g<=add(h,6));
+const cephanem=()=>{const a=gunSayi(R.basla),b=gunSayi(ILK);return Math.min(120,S.yan.filter(y=>y.u===ME&&y.d>=a&&y.d<b).reduce((s,y)=>s+y.y.length*CEP.yan,0)+(S.film.some(f=>f.u===ME&&f.d>=a&&f.d<b)?CEP.film:0))};
+/* yan gorev ya da film degisince boss kaydini da gunceller */
+function bossEsle(){const h=pzt(S.day),g=hGun(S.day),b=benimB(h),n=add(h,7);
+if(h>=ILK&&oldu(h)&&b.v){const y=yanim().y.length*CEP.yan,f=haftaFilm(h)?CEP.film:0;if((b.y?.[g]||0)!==y||(b.f||0)!==f)bossYaz(h,{y:{[g]:y},f,k:kad(h)})}
+if(n===ILK&&g===7&&benimB(n).v){const c=cephanem();if((benimB(n).c||0)!==c)bossYaz(n,{c})}}
+function varim(v){const h=pzt(S.day),g=hGun(S.day),n=add(h,7);
+if(oldu(h)&&!benimB(h).v&&g<=3&&v==='gec'){bossYaz(h,{v:true,vg:g,k:kad(h),...(h===ILK?{c:cephanem()}:{})});bossEsle();return toast('Savaştasın. Hadi vur!')}
+if(g===7&&n>=ILK){bossYaz(n,{v:v==='1',vg:0,...(n===ILK&&v==='1'?{c:cephanem()}:{})});toast(v==='1'?'Söz verdin. Adın arenanın duvarında.':'Tamam, bu hafta dinlen.')}}
+const WA=x=>`https://wa.me/?text=${encodeURIComponent(x+' '+location.href.split('#')[0]+'#boss')}`;
+const adlar=l=>l.map(b=>`<span class="duvar" style="--c:${S.players.find(p=>p.id===b.u).c}">${esc(S.players.find(p=>p.id===b.u).ad)}</span>`).join('');
+let AILE=false;try{AILE=localStorage.getItem('zincir-aile')==='1'}catch{}
+const depo=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
+function vBoss(){const h=pzt(S.day),g=hGun(S.day),n=add(h,7),var_=oldu(h),d=var_&&savasi(h),b=benimB(h),son=var_&&g===7&&S.late,eski=add(h,-7),e=oldu(eski)&&savasi(eski);let x='';
+if(var_){const bg=b.a?.[g],q=d.q,kal=Math.max(0,d.can-d.has);
+x+=`<section><h2 class="ara">${son?(d.win?`${d.l.ad} yenildi!`:`${d.l.ad} bu sefer kazandı`):`${d.l.ad} savaşı`}</h2><p class="key">${son?(d.win?`Ekip ${d.has} hasar verdi, canı ${d.can}'ti.${d.kat[0]?` Son darbe: <b>${esc(d.kat[0].p.ad)}</b>, en çok gün vuran o.`:''} Sıradaki boss: ${BL[(d.k+1)%4].ad}.`:`${kal} can kaldı. Haftaya aynı boss geri gelir.`):d.win?`Canı bitti! Final pazar 21.00'de, hep birlikte.`:`Kalan can <b>${kal} / ${d.can}</b>. Final pazar 21.00'de.`}</p>${son?'<button data-final="bu">Finali tekrar izle</button>':''}
+${b.v?`<form class="f" data-task="vurus" novalidate><h3>${esc(q.ad)}</h3><p class="oz">Günlük hedef ${q.n} ${esc(q.br)} = ${d.l.g} hasar. Çok yaparsan en fazla ${Math.round(d.l.g*1.5)}.</p><label for="f-vur">Bugün toplam kaç ${esc(q.br)}?<input id="f-vur" name="vur" type="number" inputmode="numeric" min="1" max="100000" value="${bg?bg.n:''}"></label>${hataHtml()}<button class="go">${bg?'Güncelle':'Vur!'}</button></form><p class="key">Yan görevler 5'er, haftanın ilk filmi 15 hasar verir. Görevler sekmesinden işaretle, kendiliğinden vurur.</p>`:g<=3?`<div class="warn"><span>Bu savaşta değilsin. Çarşambaya kadar katılabilirsin, bossun canı kalan güne göre artar.</span><button data-varim="gec">Varım</button></div>`:'<p class="key">Bu savaşta değilsin. Pazar günü sonraki savaş için söz verebilirsin.</p>'}</section>
+<section><h2 class="ara">Ekip</h2>${d.cep?`<div class="ev"><p><b>Cephane</b>: ilk toplu vuruş ${d.cep} hasar</p></div>`:''}${d.kat.map(k=>`<div class="ev"><p><span class="sw2" style="background:${k.p.c}"></span><b>${esc(k.p.ad)}</b> ${k.ana+k.yan} hasar, ${k.gun} gün ${!k.gun&&g>3?'<small class="tavuk">tavuk</small>':''}</p></div>`).join('')}</section>`}
+else if(h>=ILK)x+=`<section><h2 class="ara">Bu hafta savaş yok</h2><p class="key">Yeterince kişi "Varım" demedi. ${BL[kad(h)].ad} bütün hafta burada kasılacak: "Korktunuz di mi lan?"</p></section>`;
+else x+=`<section><h2 class="ara">İlk savaş 11 Ocak Pazartesi</h2><p class="key">Rakip <b>Hırt</b>. ${g===7?'Söz verme günü bugün!':`Pazar günü herkes "Varım" ya da "Bu hafta yokum" der. Bu hafta yaptığın yan görevler ona ilk vuruş olur.`}</p></section>`;
+if(!son&&e)x+=`<section><p class="key"><b>Geçen hafta:</b> ${e.l.ad} ${e.win?'yenildi':'kazandı'}. ${e.has} / ${e.can} hasar.</p><button data-final="eski">Geçen haftanın finalini izle</button></section>`;
+if(n>=ILK&&g>=5){const k=kad(n),bn=benimB(n),v=varlar(n),ger=Math.max(3,Math.ceil(grupSay(n)/2)),on=oneriler(n),o=bn.oy||[];
+x+=`<section><h2 class="ara">Gelecek hafta${var_&&!son&&!d.win?'':`: ${BL[k].ad}`}</h2>`;
+if(n>ILK&&g<7)x+=`<p class="key">Bossa neyle vuralım? Bugün öner, pazar günü oylanır. Sayılabilir bir şey olsun.</p><form class="f" data-task="oneri" novalidate><label for="f-oad">Görev<input id="f-oad" name="oad" maxlength="40" placeholder="Kitap okumak" value="${bn.o?esc(bn.o.ad):''}"></label><div class="two2"><label for="f-on">Günlük hedef<input id="f-on" name="on" type="number" inputmode="numeric" min="1" max="100000" placeholder="20" value="${bn.o?bn.o.n:''}"></label><label for="f-obr">Birim<input id="f-obr" name="obr" maxlength="12" placeholder="sayfa" value="${bn.o?esc(bn.o.br):''}"></label></div>${hataHtml()}<button class="go">${bn.o?'Önerimi değiştir':'Öner'}</button></form>${on.map(q=>`<div class="ev"><p><b>${esc(S.players.find(p=>p.id===q.u).ad)}</b>: ${esc(q.ad)}, günde ${q.n} ${esc(q.br)}</p></div>`).join('')}`;
+if(g===7){if(n>ILK)x+=on.length?`<p class="key">2 oyun var, biri kendi önerine gidebilir. Gece 04.00'te biter.</p>${on.map(q=>`<div class="ev"><p><b>${esc(q.ad)}</b>, günde ${q.n} ${esc(q.br)} <small style="color:var(--dim)">${esc(S.players.find(p=>p.id===q.u).ad)}</small></p><button data-oy="${q.u}" aria-pressed="${o.includes(q.u)}">${o.includes(q.u)?'Oyladın':'Oy ver'} ${q.oy||''}</button></div>`).join('')}`:'<p class="key">Öneri gelmedi, vuruş görevi "Aktif dakika" olacak.</p>';
+else x+=`<p class="key">Vuruş görevi: <b>Aktif dakika</b>, günde 20. Yürüyüş, fitness, evde spor, halı saha, hepsi sayılır.</p>`;
+x+=`<div class="sozver"><h3>"Var mı lan karşıma çıkacak?"</h3><div class="iki"><button data-varim="1" aria-pressed="${bn.v===true}">Varım</button><button data-varim="0" aria-pressed="${bn.v===false}">Bu hafta yokum</button></div><p>${v.length} kişi söz verdi, ${v.length>=ger?'savaş başlıyor!':`${ger-v.length} kişi daha lazım.`} Cevap vermeyen "yokum" sayılır.</p>${v.length?`<p>${adlar(v)}</p>`:''}<a target="_blank" rel="noopener" href="${WA(`${BL[k].ad} meydan okudu! Gece 04.00'e kadar Varım de.`)}">WhatsApp'ta gruba haber ver</a></div>`}
+x+='</section>'}
+return`<div class="boss">${x}</div>`}
+/* ---------- ARENA: ayri pencerede calisir, sadece Boss sekmesinde yuklenir ---------- */
+let arKey='',arTok=0,arMes=false,arFin='';
+const ekipRenk=d=>{const l=d.kat.map(k=>k.p.c);return[0,1,2,3,4].map(i=>l[i%l.length]||COL[i])};
+function arena(){const q=$('#arena');q.hidden=tab!=='boss';if(tab!=='boss')return;const f=$('#af');if(!f.src){f.src='savas.html?v='+SURUM;return}const A=f.contentWindow?.Savas;if(!A)return;
+const h=pzt(S.day),var_=oldu(h),d=var_&&savasi(h),son=var_&&hGun(S.day)===7&&S.late;
+if(son&&depo('zincir-final')!==h&&!arFin){depo('zincir-final',h);return finalOyna(h)}
+if(arFin)return;
+if(!var_||son){const k=kad(h>=ILK?h:ILK),y='t'+k+AILE;if(arKey!==y){arKey=y;arTok++;arMes=false;A.tanit(BL[k].sec,AILE)}return}
+const y='s'+h+d.k+ekipRenk(d)+d.can+AILE;if(arKey!==y){arKey=y;const tok=++arTok;arMes=true;const go=gorulen(h),fark=farklar(d,go);
+/* uzun sure girmeyen hepsini tek tek izlemesin: en buyuk 4 vurus oynar */
+const oyn=new Set([...fark].sort((a,b)=>b.n-a.n).slice(0,4).map(x=>x.i));for(const x of fark)if(!oyn.has(x.i))go.d[x.i]=x.t;goruldu(go);
+const top=Object.values(go.d).reduce((s,x)=>s+x,0),ilk=depo('zincir-giris')!==h;depo('zincir-giris',h);
+A.kur({sec:d.l.sec,ekip:ekipRenk(d),can:Math.max(0,100-top/d.can*100),top:d.can,giris:ilk,aile:AILE}).then(()=>{if(tok===arTok){arMes=false;arena()}});return}
+if(!arMes)vurusOyna(d)}
+const gorulen=h=>{let g;try{g=JSON.parse(depo('zincir-vurus'))}catch{}return g?.h===h?g:{h,d:{}}},goruldu=g=>depo('zincir-vurus',JSON.stringify(g));
+const farklar=(d,g)=>[...(d.cep?[{i:'cep',ad:'Cephane',t:d.cep,tur:'v'}]:[]),...d.kat.flatMap(k=>[{i:k.b.u,ad:k.p.ad,t:k.ana,tur:'v'},{i:k.b.u+'+',ad:k.p.ad,t:k.yan,tur:'y'}])].map(x=>({...x,n:x.t-(g.d[x.i]||0)})).filter(x=>x.n);
+async function vurusOyna(d){const A=$('#af').contentWindow.Savas,g=gorulen(d.h),f=farklar(d,g);if(!f.length)return;const x=f.find(x=>x.n>0);
+if(!x){for(const q of f)g.d[q.i]=q.t;goruldu(g);return A.can(Math.max(0,100-Object.values(g.d).reduce((s,x)=>s+x,0)/d.can*100))}
+g.d[x.i]=x.t;goruldu(g);arMes=true;const tok=arTok;await A.vur({tur:x.tur,yuzde:x.n/d.can*100,yazi:`${x.ad} -${x.n}`});if(tok===arTok){arMes=false;arena()}}
+async function finalOyna(h){const A=$('#af').contentWindow?.Savas;if(!A)return;const d=savasi(h);arFin=h;arTok++;arMes=false;arKey='f'+h;$('#arena').scrollIntoView({block:'nearest',behavior:'smooth'});await A.final({sec:d.l.sec,win:d.win,ekip:ekipRenk(d),aile:AILE})}
+function bossGonder(id,f){const h=pzt(S.day),g=hGun(S.day),d=new FormData(f),s=k=>(d.get(k)||'').trim(),hat=m=>{err=m;draw()};
+if(id==='vurus'){const n=Math.round(+s('vur'));if(!(n>=1&&n<=100000))return hat('Kaç yaptığını sayıyla yaz.');if(!oldu(h)||!benimB(h).v)return;err='';document.activeElement?.blur();bossYaz(h,{a:{[g]:{n,s:saat().dk}},k:kad(h)});$('#arena').scrollIntoView({block:'nearest',behavior:'smooth'});return}
+const ad=s('oad'),n=Math.round(+s('on')),br=s('obr').toLocaleLowerCase('tr');if(ad.length<3)return hat('Görevin adını yaz.');if(!(n>=1&&n<=100000))return hat('Günlük hedefi sayıyla yaz.');if(!br)return hat('Birimi yaz: sayfa, dakika, adet gibi.');
+const e=add(h,0);if(oldu(e)&&ayni(gorevi(e).ad,ad))return hat('Bu görev bu haftanın görevi, üst üste gelemez.');err='';bossYaz(add(h,7),{o:{ad,n,br}});toast('Önerin gruba düştü.')}
+function oyVer(u){const n=add(pzt(S.day),7),o=benimB(n).oy||[];if(hGun(S.day)!==7)return;if(!o.includes(u)&&o.length>=2)return toast('2 oyun var. Önce birini geri al.');bossYaz(n,{oy:o.includes(u)?o.filter(x=>x!==u):[...o,u]})}
+addEventListener('message',e=>{if(e.origin===location.origin&&e.data==='arena-hazir'){arKey='';arFin='';if(sonVeri)arena()}});
 /* ---------- KELIME VE KONU: sira kisiye ozel, ama her acilista ayni ---------- */
 const SZ={};for(const k in ICERIK.kelime)for(const x of ICERIK.kelime[k])SZ[x.w]=x;
 const sirala=(a,f)=>[...a].sort((x,y)=>rnd(ME,f(x))-rnd(ME,f(y)));
@@ -91,7 +164,7 @@ const sporTur=v=>{const x=(v||'').toLocaleLowerCase('tr');return/şınav|sinav|p
 const mod=(c,m)=>c?(c-1)%m+1:0;
 /* ---------- EKRAN ---------- */
 let tab='gorev',sahne='satranc',open=null,err='',cam='grup',tek={},uyari=null,alanSec=false,konuSec=null,birak=false,tt;
-const hash=()=>{const h=location.hash.slice(1);if(['gorev','pist','akis','ayar'].includes(h))tab=h};hash();
+const hash=()=>{const h=location.hash.slice(1);if(['gorev','pist','boss','akis','ayar'].includes(h))tab=h};hash();
 function toast(h,t=4200){const e=$('#toast');e.innerHTML=h;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,t)}
 const FORM={
 satranc:()=>`<div class="seg"><label><input type="radio" name="v" value="1 maç" checked>1 maç</label><label><input type="radio" name="v" value="5 bulmaca">5 bulmaca</label></div>`,
@@ -123,7 +196,7 @@ return `<div class="stats"><div><b>${z.n}</b><span>gün zincir</span></div><div>
 <div class="links" aria-hidden="true">${z.days.slice(-12).map(([,s])=>`<i class="${s}"></i>`).join('')}</div>
 <p class="key"><b>${n>=R.zincir?'Zincir bugün güvende.':`Zincir: ${n}/${R.zincir}, ${R.zincir-n} görev kaldı.`}</b> ${n===5?'Beşte beş, +10 metre aldın.':n>=R.zincir?'İstersen beşi tamamla, +10 metre.':!n?`İstediğin görevden başla, sıra yok. Zincir için herhangi ${R.zincir} görev yeter.`:`Zincir için 5 değil, herhangi ${R.zincir} görev yeter.`} Mavi halka dondurma hakkıdır.</p>
 ${T.map(t=>{const x=l.t[t.id];return `<div class="task"><div class="r"><span class="dot ${x?'on':''}"></span><div><h3>${t.ad}</h3><p>${x?esc(x.v):t.kural}</p></div>${x?`<button data-undo="${t.id}">Geri al</button>`:open===t.id?'<button data-kapat>Kapat</button>':`<button data-open="${t.id}">Yaptım</button>`}</div>${!x&&open===t.id?`<form class="f" data-task="${t.id}" novalidate>${FORM[t.id]()}${hataHtml()}${(t.id==='ingilizce'&&!p.sev)||(t.id==='kultur'&&(p.alan.length<ALAN.az||alanSec||gunKonular().length&&!secili()&&!kendi()))?'':`<button class="go">${uyari?'Böyle kaydet':'Tamamla'}</button>`}</form>`:''}</div>`}).join('')}
-${(()=>{const k=yanim(),yr=yanGun(add(S.day,1)).filter(x=>x.aksam),c=cephane();return`<h2 class="ara">Günün yan görevleri</h2><p class="key">Zinciri etkilemez, istersen yaparsın. ${S.day<R.basla?`4 Ocak'tan sonra her biri ${CEP.yan} cephane olur, 11 Ocak'ta Hırt'a ilk vuruş olarak gider.`:S.day<CEP.boss?`Her biri ${CEP.yan} cephane. Grubun cephanesi <b>${c.n} / ${c.ust}</b>, 11 Ocak'ta Hırt'a ilk vuruş olarak gider.`:''}</p>${yanBugun().map(x=>{const ok=k.y.includes(x.id);return`<div class="task"><div class="r"><span class="dot ${ok?'on':''}"></span><div><h3>${x.ad}</h3><p>${x.kural}</p>${ok||k.e?'':`<button class="ince" data-yandeg="${x.id}">Değiştir (günde 1)</button>`}</div><button data-yan="${x.id}">${ok?'Geri al':'Yaptım'}</button></div></div>`}).join('')}${yr.length?`<p class="yarin"><b>Yarın için:</b> ${yr.map(x=>x.aksam).join(' ')}</p>`:''}`})()}
+${(()=>{const k=yanim(),yr=yanGun(add(S.day,1)).filter(x=>x.aksam),c=cephane();return`<h2 class="ara">Günün yan görevleri</h2><p class="key">Zinciri etkilemez, istersen yaparsın. ${S.day<R.basla?`4 Ocak'tan sonra her biri ${CEP.yan} cephane olur, 11 Ocak'ta Hırt'a ilk vuruş olarak gider.`:S.day<CEP.boss?`Her biri ${CEP.yan} cephane. Grubun cephanesi <b>${c.n} / ${c.ust}</b>, 11 Ocak'ta Hırt'a ilk vuruş olarak gider. "Varım" diyenlerinki sayılır.`:oldu(pzt(S.day))&&benimB(pzt(S.day)).v?`Her biri bossa ${CEP.yan} hasar verir.`:''}</p>${yanBugun().map(x=>{const ok=k.y.includes(x.id);return`<div class="task"><div class="r"><span class="dot ${ok?'on':''}"></span><div><h3>${x.ad}</h3><p>${x.kural}</p>${ok||k.e?'':`<button class="ince" data-yandeg="${x.id}">Değiştir (günde 1)</button>`}</div><button data-yan="${x.id}">${ok?'Geri al':'Yaptım'}</button></div></div>`}).join('')}${yr.length?`<p class="yarin"><b>Yarın için:</b> ${yr.map(x=>x.aksam).join(' ')}</p>`:''}`})()}
 ${(()=>{const f=S.film.find(f=>f.u===ME&&f.g===S.day);return`<div class="filmk">${f?`<div class="r"><div><b>Bugünkü filmin</b><p>${esc(f.ad)} ${yildiz(f.p)}</p></div><button data-filmsil>Geri al</button></div>`:open==='film'?`<div class="r"><div><h3>Film ekle</h3></div><button data-kapat>Kapat</button></div><form class="f" data-task="film" novalidate>${FORM.film()}${hataHtml()}<button class="go">Paylaş</button></form>`:'<button data-open="film">+ Film ekle</button>'}</div>`})()}
 ${bitenler().length?`<h2 class="ara">Kitap vitrinim</h2><ul class="vitrin">${bitenler().reverse().map(k=>`<li><b>${esc(k.ad)}</b><span>${k.top} sayfa</span></li>`).join('')}</ul>`:''}`}
 const hataHtml=()=>(err?`<p class="err" role="alert">${esc(err)}</p>`:'')+(uyari?`<div class="uyar" role="alert"><b>Şunlara bir bak:</b>${uyari.l.map(x=>`<p>${esc(x)}</p>`).join('')}<p>Düzeltip tekrar gönderebilir ya da böyle kaydedebilirsin.</p></div>`:'')
@@ -133,22 +206,24 @@ return `<div class="two"><section><h2>Sıralama</h2>${s.map(({p,m},i)=>`<div cla
 <section><h2>Dürtme</h2>${!S.late?'<p>Saat 21.00\'den sonra 3 görevin altında kalan herkes burada görünür.</p>':risk.length?risk.map(p=>p.sus===S.day&&p.id!==ME?`<div class="ev"><p>${esc(p.ad)} bugün dürtülmek istemiyor.</p></div>`:p.id===ME?`<div class="warn"><span>Zinciri bozacaksın! ${R.zincir-cnt(ME,S.day)} görev kaldı.</span><button data-tab="gorev">Göreve git</button></div>`:`<div class="warn"><span>${esc(p.ad)} zinciri bozacak! Onu dürt!</span><button data-nudge="${p.id}" ${log(p.id,S.day).n.includes(ME)?'disabled':''}>${log(p.id,S.day).n.includes(ME)?'Dürttün':'Dürt'}</button></div>`).join(''):'<p>Herkesin zinciri güvende. Dürtecek kimse yok.</p>'}
 <h2 style="margin-top:22px">Bu yarış</h2><dl><dt>${fmt(r.s,{day:'numeric',month:'long'})} - ${fmt(r.e,{day:'numeric',month:'long'})}</dt><dd>${r.deneme?'Deneme turu, bitiş 90 metre. Resmi yarış 4 Ocak Pazartesi sıfırdan başlar.':r.len===14?'2 haftalık yarış, bitiş 420 metre.':r.fin===R.hafif?'Hafif hafta, bitiş 140 metre.':'Haftalık yarış, bitiş 210 metre.'} ${kal?kal+' gün kaldı.':'Son gün.'}</dd>
 ${g?`<dt>Geçen yarış</dt><dd>${sira(g).slice(0,3).map((x,i)=>`${i+1}. ${esc(x.p.ad)} (${x.m} m)`).join(', ')}. Katılım %${Math.round(g.k*100)}.</dd>`:''}<dt>Süre nasıl değişir?</dt><dd>Katılım 2 hafta üst üste %70'i geçerse yarış 2 haftalık olur. 2 hafta üst üste %50'nin altında kalırsa hafif hafta gelir.</dd></dl></section></div>`}
-const EY={satranc:'satranç görevini bitirdi',spor:'spor yaptı',kitap:'kitap okudu',ingilizce:'yeni kelime öğrendi',kultur:'yeni bir şey öğrendi',film:'film izledi'};
+const EY={satranc:'satranç görevini bitirdi',spor:'spor yaptı',kitap:'kitap okudu',ingilizce:'yeni kelime öğrendi',kultur:'yeni bir şey öğrendi',film:'film izledi',boss:'bossa vurdu'};
 function vAkis(){const ev=[];for(let i=0;i<2;i++){const d=add(S.day,-i);for(const p of S.players)for(const[t,x]of Object.entries(log(p.id,d).t))ev.push({id:p.id+'.'+d+'.'+t,p,t,x,d,o:-i*1e6+x.s});for(const f of S.film)if(f.g===d){const p=S.players.find(p=>p.id===f.u);if(p)ev.push({id:p.id+'.'+d+'.film',p,t:'film',x:{v:`${f.ad} ${yildiz(f.p)}${f.y?' '+f.y:''}`},d,o:-i*1e6+f.s})}}
+for(const b of S.boss){const p=S.players.find(p=>p.id===b.u),k=String(b.h),h=`${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6)}`;if(p)for(const[g,x]of Object.entries(b.a||{})){const d=add(h,g-1),i=diff(d,S.day);if(i===0||i===1)ev.push({id:p.id+'.'+d+'.boss',p,t:'boss',x:{v:`${x.n} ${gorevi(h).br}`},d,o:-i*1e6+x.s})}}
 ev.sort((a,b)=>b.o-a.o);
-return `<div style="padding-block:22px"><h2 style="font-size:26px;margin-bottom:8px">Kim ne yaptı?</h2>${ev.length?'':'<p>Henüz kayıt yok. İlk görevi yapan buraya düşer.</p>'}${ev.slice(0,30).map(e=>`<div class="ev"><p><b>${esc(e.p.ad)}</b> ${EY[e.t]}: ${esc(e.x.v)} <small style="color:var(--dim)">${e.d===S.day?'bugün':'dün'}</small></p>${(e.t==='film'?FLAF:LAF).map(([i,f])=>{const k=S.react[e.id]||{},n=Object.values(k).filter(x=>x===i).length;return e.p.id===ME?(n?`<span class="laf">${f} ${n}</span>`:''):`<button data-r="${e.id}|${i}|${e.d}" aria-pressed="${k[ME]===i}">${f}${n?' '+n:''}</button>`}).join('')}</div>`).join('')}</div>`}
+return `<div style="padding-block:22px"><h2 style="font-size:26px;margin-bottom:8px">Kim ne yaptı?</h2>${ev.length?'':'<p>Henüz kayıt yok. İlk görevi yapan buraya düşer.</p>'}${ev.slice(0,30).map(e=>`<div class="ev"><p><b>${esc(e.p.ad)}</b> ${EY[e.t]}: ${esc(e.x.v)} <small style="color:var(--dim)">${e.d===S.day?'bugün':'dün'}</small></p>${(e.t==='film'?FLAF:LAF).map(([i,f])=>{const k=S.react[e.id]||{},n=Object.values(k).filter(x=>x===i).length;return e.p.id===ME?(n?`<span class="laf">${AILE&&f==='Vay amk'?'Vay be':f} ${n}</span>`:''):`<button data-r="${e.id}|${i}|${e.d}" aria-pressed="${k[ME]===i}">${AILE&&f==='Vay amk'?'Vay be':f}${n?' '+n:''}</button>`}).join('')}</div>`).join('')}</div>`}
 function vAyar(){const sus=me().sus===S.day;return `<div class="ayar"><h2>Ayarlar</h2>
 <div class="task"><div class="r"><div><h3>Bugün beni dürtmeyin</h3><p>Yarın kendiliğinden kapanır.</p></div><button data-sus aria-pressed="${sus}">${sus?'Açık':'Kapalı'}</button></div></div>
 <div class="task"><h3>İngilizce seviyem</h3><p>Günün kelimesi bu seviyeden gelir.</p>${sevSec()}</div>
 <div class="task"><h3>Kültür alanlarım</h3><p>En az ${ALAN.az}, en fazla ${ALAN.cok} alan. Her gün bunlardan 3 konu çıkar, birini seçersin.</p>${alanSecim()}</div>
 <div class="task"><div class="r"><div><h3>Görev sahneleri</h3><p>Görevi bitirince kendiliğinden oynar. Sadece bu cihaz için geçerli.</p></div><button data-sahneler aria-pressed="${!RM}">${RM?'Kapalı':'Açık'}</button></div></div>
+<div class="task"><div class="r"><div><h3>Aile yanında modu</h3><p>Bosslar küfürsüz konuşur. Sadece bu cihaz için geçerli.</p></div><button data-aile aria-pressed="${AILE}">${AILE?'Açık':'Kapalı'}</button></div></div>
 <div class="task"><div class="r"><div><h3>Yedek al</h3><p>Bütün grubun kayıtlarını tek dosya olarak indirir.</p></div><button data-yedek>İndir</button></div></div>
 <div class="task"><div class="r"><div><h3>Çıkış yap</h3><p>${esc(me().ad)} olarak giriş yaptın.</p></div><button data-cikis>Çıkış</button></div></div>
 <h2 style="margin-top:28px">Ana ekrana ekle</h2><dl><dt>iPhone</dt><dd>Siteyi Safari'de aç, paylaş düğmesine bas, "Ana Ekrana Ekle"yi seç.</dd><dt>Android</dt><dd>Chrome'da sağ üstteki üç noktaya bas, "Ana ekrana ekle"yi seç.</dd></dl>
-<h2 style="margin-top:28px">Kurallar</h2><dl><dt>Zincir</dt><dd>Günde en az 3 görev zinciri korur. Ayda 2 dondurma hakkın var, kaçırdığın günde kendiliğinden harcanır. Gün gece 04.00'te biter.</dd><dt>Yarış</dt><dd>Her görev 10 metre. Beşini de yaparsan +10 metre. Haftalık bitiş 210 metre, en uzağa giden kazanır.</dd><dt>Kitap</dt><dd>Kaldığın sayfayı yazarsın, en az 10 sayfa sayılır. Çok okumak fazla metre vermez ama kitabını bitirir, biten kitap vitrine girer.</dd><dt>İngilizce</dt><dd>Öğrendiğin kelime 1, 3 ve 7 gün sonra sana tekrar sorulur.</dd><dt>Yan görevler</dt><dd>Her gün herkese aynı 3 görev gelir, birini değiştirebilirsin. Zinciri ve metreyi etkilemez, bossa hasar için birikir. Haftanın ilk filmi 15 hasar verir.</dd><dt>Dürtme</dt><dd>21.00'den sonra 3 görevin altında kalan dürtülebilir. Uyanıp 3'e tamamlarsa ikiniz de 5 metre alırsınız.</dd><dt>Yarış süresi</dt><dd>Katılım 2 hafta üst üste %70'i geçerse yarış 2 haftalık olur, %50'nin altına düşerse haftalığa döner. Haftalıkta 2 hafta üst üste %50'nin altında kalırsa bitiş 140 metreye iner.</dd></dl></div>`}
+<h2 style="margin-top:28px">Kurallar</h2><dl><dt>Zincir</dt><dd>Günde en az 3 görev zinciri korur. Ayda 2 dondurma hakkın var, kaçırdığın günde kendiliğinden harcanır. Gün gece 04.00'te biter.</dd><dt>Yarış</dt><dd>Her görev 10 metre. Beşini de yaparsan +10 metre. Haftalık bitiş 210 metre, en uzağa giden kazanır.</dd><dt>Kitap</dt><dd>Kaldığın sayfayı yazarsın, en az 10 sayfa sayılır. Çok okumak fazla metre vermez ama kitabını bitirir, biten kitap vitrine girer.</dd><dt>İngilizce</dt><dd>Öğrendiğin kelime 1, 3 ve 7 gün sonra sana tekrar sorulur.</dd><dt>Yan görevler</dt><dd>Her gün herkese aynı 3 görev gelir, birini değiştirebilirsin. Zinciri ve metreyi etkilemez, bossa 5'er hasar verir. Haftanın ilk filmi 15 hasar verir.</dd><dt>Boss</dt><dd>Cuma-cumartesi görev önerilir, pazar oylanır ve "Varım" denir. En az 3 kişi ve grubun yarısı varsa savaş pazartesi başlar. Bossun canı sadece "Varım" diyenlere göre hesaplanır. Final pazar 21.00'de. Yenerseniz bir üst boss, yenemezseniz aynı boss gelir.</dd><dt>Dürtme</dt><dd>21.00'den sonra 3 görevin altında kalan dürtülebilir. Uyanıp 3'e tamamlarsa ikiniz de 5 metre alırsınız.</dd><dt>Yarış süresi</dt><dd>Katılım 2 hafta üst üste %70'i geçerse yarış 2 haftalık olur, %50'nin altına düşerse haftalığa döner. Haftalıkta 2 hafta üst üste %50'nin altında kalırsa bitiş 140 metreye iner.</dd></dl></div>`}
 function chrome(){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
 $('#date').textContent=fmt(S.day,{weekday:'long',day:'numeric',month:'long'});
-$('#stage').hidden=tab==='akis'||tab==='ayar';$('#stage').classList.toggle('tall',tab==='pist');$('#stage').classList.toggle('night',tab==='pist'?S.late:['spor','kultur'].includes(sahne));
+$('#stage').hidden=['boss','akis','ayar'].includes(tab);arena();if($('#stage').hidden)return;$('#stage').classList.toggle('tall',tab==='pist');$('#stage').classList.toggle('night',tab==='pist'?S.late:['spor','kultur'].includes(sahne));
 if(tab==='pist'){const r=yarislar().at(-1),o=sira(r);$('#ch').textContent=o[0].m>=r.fin?`${o[0].p.ad} bitişi geçti`:o[0].m?`${o[0].p.ad} önde`:'Herkes başlangıçta';$('#cp').textContent=`${r.deneme?'Deneme turu, ':''}bitiş ${r.fin} metre`;
 $('#sw').innerHTML=[['grup','Tüm pist'],['araba','Arabam']].map(([a,n])=>`<button data-cam="${a}" aria-pressed="${cam===a}">${n}</button>`).join('')}
 else{const kt=aktif(),vt=bitenler(),c=sahne==='kitap'?S.kitap.length:total(me(),sahne),h=HEDEF[sahne],n=mod(c,h),son=notlar(me(),sahne).at(-1)||'';
@@ -156,24 +231,28 @@ const[a,b]={satranc:[n===23?'Mat!':`${n}. hamle / 23`,'Ölümsüz Oyun, Londra 1
 $('#ch').textContent=n||sahne==='kitap'?a:'Henüz başlamadı';$('#cp').textContent=b;
 $('#sw').innerHTML=((sahne==='kitap'?sonOkuma():c)?'<button data-replay>Tekrar izle</button>':'')+T.map(t=>`<button data-sahne="${t.id}" aria-pressed="${sahne===t.id}">${t.ad}</button>`).join('')}}
 /* yeniden cizerken yarim kalan form silinmesin */
-function draw(){if(!me())return;const f=$('form.f'),id=f?.dataset.task,eski=f&&Object.fromEntries([...f.elements].filter(x=>x.tagName==='INPUT').map(x=>[x.type==='radio'?x.name+x.value:x.id,[x.value,x.checked]])),odak=document.activeElement?.id,sec=odak&&document.activeElement.selectionStart;
+function draw(){if(!me())return;const eski={};for(const f of document.querySelectorAll('form.f'))eski[f.dataset.task]=Object.fromEntries([...f.elements].filter(x=>x.tagName==='INPUT').map(x=>[x.type==='radio'?x.name+x.value:x.id,[x.value,x.checked]]));const odak=document.activeElement?.id,sec=odak&&document.activeElement.selectionStart;
 if(open&&log(ME,S.day).t[open])open=null;
-$('#view').innerHTML={gorev:vGorev,pist:vPist,akis:vAkis,ayar:vAyar}[tab]();const y=$('form.f');
-if(y&&y.dataset.task===id)[...y.elements].forEach(x=>{if(x.tagName!=='INPUT')return;const e=eski[x.type==='radio'?x.name+x.value:x.id];if(e){if(x.type!=='radio')x.value=e[0];x.checked=e[1]}});
-if(odak&&y){const o=document.getElementById(odak);if(o&&o!==document.activeElement&&y.contains(o)){o.focus({preventScroll:true});try{o.setSelectionRange(sec,sec)}catch{}}}
+$('#view').innerHTML={gorev:vGorev,pist:vPist,boss:vBoss,akis:vAkis,ayar:vAyar}[tab]();for(const y of document.querySelectorAll('form.f')){const q=eski[y.dataset.task];if(q)[...y.elements].forEach(x=>{if(x.tagName!=='INPUT')return;const e=q[x.type==='radio'?x.name+x.value:x.id];if(e){if(x.type!=='radio')x.value=e[0];x.checked=e[1]}})}
+if(odak){const o=document.getElementById(odak);if(o&&o!==document.activeElement&&o.closest('form.f')){o.focus({preventScroll:true});try{o.setSelectionRange(sec,sec)}catch{}}}
 chrome();G?.sync()}
-function go(t){tab=t;err='';history.replaceState(null,'','#'+t);draw()}
+function go(t){if(tab==='boss'&&arFin){arFin='';arKey=''}tab=t;err='';history.replaceState(null,'','#'+t);draw()}
 /* ---------- OLAYLAR ---------- */
 document.addEventListener('click',e=>{/* satirin tamami basilabilir */
 const b=e.target.closest('button')||(e.target.closest('a,form')?null:e.target.closest('.task .r')?.querySelector('[data-open]'));if(!b)return;const d=b.dataset;
 if(d.tab)go(d.tab);
+else if(d.varim)varim(d.varim);
+else if(d.oy)oyVer(d.oy);
+else if(d.final){const h=pzt(S.day);finalOyna(d.final==='bu'?h:add(h,-7))}
+else if('konustur' in d)$('#af').contentWindow?.Savas?.konus();
+else if('aile' in d){AILE=!AILE;depo('zincir-aile',AILE?'1':'0');draw()}
 else if(d.open){open=d.open;err='';uyari=null;birak=false;if(open!=='film')sahne=open;draw();$('form.f input')?.focus({preventScroll:true})}
 else if('kapat' in d){open=null;err='';uyari=null;draw()}
-else if(d.yan){const k=yanim(),v=k.y.includes(d.yan);yanYaz({y:v?k.y.filter(x=>x!==d.yan):[...k.y,d.yan],e:k.e,n:k.n});if(!v)toast(S.day>=R.basla&&S.day<CEP.boss?`Eline sağlık. +${CEP.yan} cephane.`:'Eline sağlık.')}
+else if(d.yan){const k=yanim(),v=k.y.includes(d.yan);yanYaz({y:v?k.y.filter(x=>x!==d.yan):[...k.y,d.yan],e:k.e,n:k.n});if(!v)toast(S.day>=R.basla&&S.day<CEP.boss?`Eline sağlık. +${CEP.yan} cephane.`:oldu(pzt(S.day))&&benimB(pzt(S.day)).v?`Eline sağlık. Bossa -${CEP.yan}.`:'Eline sağlık.')}
 else if(d.yandeg){const k=yanim(),var_=[...yanGun(S.day),...yanGun(add(S.day,-1))].map(x=>x.id);if(k.e||k.y.includes(d.yandeg))return;const y=sirala(YAN.filter(x=>!var_.includes(x.id)),x=>S.day+x.id)[0];yanYaz({y:k.y,e:d.yandeg,n:y.id})}
 else if(d.undo==='kitap'&&log(ME,S.day).t.kitap?.b){const gun=S.day,x=log(ME,gun).t.kitap,k=S.kitap.find(k=>k.id===x.b);delete wlog(ME,gun).t.kitap;if(k){k.sf=Math.max(0,k.sf-x.n);k.bit=0;k.bir=false}open='kitap';draw();const{id,u,...kk}=k||{};(k?Veri.kitapGeri(gun,id,kk):Veri.geri(gun,'kitap')).catch(ters)}
 else if('birak' in d){if(!birak){birak=true;return draw()}birak=false;const k=aktif();if(k){k.bir=true;draw();Veri.kitapBirak(k.id).catch(ters)}}
-else if('filmsil' in d){const gun=S.day;S.film=S.film.filter(f=>!(f.u===ME&&f.g===gun));draw();Veri.filmSil(gun).catch(ters)}
+else if('filmsil' in d){const gun=S.day;S.film=S.film.filter(f=>!(f.u===ME&&f.g===gun));draw();Veri.filmSil(gun).catch(ters);bossEsle()}
 else if(d.sev){me().sev=d.sev;draw();Veri.ayar({sev:d.sev}).catch(ters)}
 else if(d.alan){const p=me(),v=p.alan.includes(d.alan);if(v&&tab==='ayar'&&p.alan.length<=ALAN.az)return toast(`En az ${ALAN.az} alan kalmalı. Önce yenisini ekle.`);if(!v&&p.alan.length>=ALAN.cok)return toast(`En fazla ${ALAN.cok} alan seçebilirsin. Önce birini kaldır.`);p.alan=v?p.alan.filter(a=>a!==d.alan):[...p.alan,d.alan];if(tab==='gorev')alanSec=true;draw();Veri.ayar({alan:p.alan}).catch(ters)}
 else if(d.konu){konuSec=d.konu;err='';draw();$(kendi()?'#f-kon':'#f-not')?.focus({preventScroll:true})}
@@ -196,11 +275,12 @@ else if('cikis' in d)Veri.cikis()});
 const ters=e=>{toast(esc(e.tr||'Kaydedilemedi, tekrar dene.'),6000);if(sonVeri)tazele()};
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
 const id=f.dataset.task;if(!id)return;gonder(id,f)});
-async function gonder(id,f){const[v,er,ek]=deger(id,new FormData(f));if(er){err=er;uyari=null;draw();return}
+async function gonder(id,f){if(id==='vurus'||id==='oneri')return bossGonder(id,f);
+const[v,er,ek]=deger(id,new FormData(f));if(er){err=er;uyari=null;draw();return}
 const gun=S.day,dk=saat().dk;
 if(id==='ingilizce'&&uyari?.c!==v){const b=f.querySelector('.go');b.disabled=true;b.textContent='Kontrol ediliyor...';const l=await gramer(v.slice(v.indexOf(':')+2));if(S.day!==gun||log(ME,gun).t.ingilizce)return;if(l.length){uyari={c:v,l};err='';draw();return}}
 err='';uyari=null;
-if(id==='film'){const o={ad:v,p:ek.p,y:ek.y,s:dk};S.film.push({...o,u:ME,g:gun});open=null;draw();Veri.film(gun,o).catch(ters);return toast('Filmin akışa düştü.')}
+if(id==='film'){const o={ad:v,p:ek.p,y:ek.y,s:dk};S.film.push({...o,u:ME,g:gun});open=null;draw();Veri.film(gun,o).catch(ters);bossEsle();return toast('Filmin akışa düştü.')}
 if(id==='kitap'){wlog(ME,gun).t.kitap={v,s:dk,n:ek.n,b:ek.id};const i=S.kitap.findIndex(k=>k.id===ek.id),y={id:ek.id,...ek.k};if(i<0)S.kitap.push(y);else S.kitap[i]=y;Veri.kitapOku(gun,v,dk,ek.id,ek.k,ek.n).catch(ters)}
 else{wlog(ME,gun).t[id]={v,s:dk};Veri.gorev(gun,id,v,dk).catch(ters)}
 const n=cnt(ME,gun);open=null;sahne=id;draw();const son=()=>toast(n===5?'Beşte beş! Bugün 60 metre.':n===3?'Zincir kurtuldu. +10 metre.':'+10 metre.');G?G.play(id,son):son()}
@@ -426,7 +506,7 @@ const SC={satranc:C,spor:Y,kitap:B,ingilizce:U,kultur:E},BASE={satranc:[9.6,10,-
 function desk(dt){const[y0,d,ly]=BASE[sahne],k=Math.max(1,(busy?1.02:1.35)*Math.tan(.3316)/(camr.aspect*Math.tan(camr.fov*Math.PI/360))),s=busy&&shot?.();if(s){pos.set(s[0],s[1],s[2]);look.set(s[3],s[4],s[5])}else{pos.set(Math.sin(yaw)*d*k,y0*k,Math.cos(yaw)*d*k);look.set(0,ly,0)}
 const f=busy?1-Math.exp(-dt*(s?4.2:2.4)):1;cp.lerp(pos,f);cq.lerp(look,f);camr.position.copy(cp);camr.lookAt(cq)}
 let last=performance.now(),W=0,H=0,tek=false;
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;if(tab==='akis'||tab==='ayar'||document.hidden)return;const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;if(w!==W||h!==H){W=w;H=h;rr.setSize(w,h,false);camr.aspect=w/h;camr.fov=busy&&w<h?Math.min(62,38/Math.sqrt(w/h)):38;camr.updateProjectionMatrix();wake()}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;if(['boss','akis','ayar'].includes(tab)||document.hidden)return;const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;if(w!==W||h!==H){W=w;H=h;rr.setSize(w,h,false);camr.aspect=w/h;camr.fov=busy&&w<h?Math.min(62,38/Math.sqrt(w/h)):38;camr.updateProjectionMatrix();wake()}
 for(const a of[...anims]){if(!anims.includes(a))continue;const p=cl((now-a.t0)/a.dur);a.fn(p);if(p>=1){anims=anims.filter(x=>x!==a);a.done?.();wake()}}
 if(tab==='pist'){if(S.players.length>8&&(tek=!tek))return;track(now,S.players.length>8?Math.min(.05,dt*2):dt);rr.render(K.s,camr);return}
 if(now>until&&!busy)return;parts(dt);desk(dt);rr.render(SC[sahne].s,camr)}
