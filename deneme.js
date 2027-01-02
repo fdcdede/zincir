@@ -8,7 +8,7 @@ const gec=p=>p.evaluate(()=>{const s=document.querySelector('#skip');s&&!s.hidde
 const A=await ac('2027-01-02T20:00:00+03:00');await A.waitForSelector('#k-form:not([hidden])');await A.screenshot({path:'s1.png'});
 await A.click('[data-kip=kayit]');await A.fill('#k-ad','Furkan');await A.fill('#k-sifre','gizli123');await A.fill('#k-kod','yanlis');await A.click('#k-git');await A.waitForSelector('#k-err:not([hidden])');ok((await A.textContent('#k-err')).includes('Davet'),'yanlis kod reddedildi');await A.screenshot({path:'s2.png'});
 await A.fill('#k-kod','abc');await A.click('#k-git');await A.waitForSelector('#uygulama:not([hidden])');await A.waitForTimeout(1500);await A.screenshot({path:'s3.png'});
-ok(await A.isVisible('form[data-task=satranc]'),'ilk gorev acik');
+ok(!await A.$('form.f'),'form kendiliginden acilmiyor');await A.click('[data-open=satranc]');
 const Bp=await ac('2027-01-02T20:00:00+03:00');await Bp.click('[data-kip=kayit]');await Bp.fill('#k-ad','Kaan');await Bp.fill('#k-sifre','gizli456');await Bp.fill('#k-kod','abc');await Bp.click('#renkler label:nth-child(3)');await Bp.click('#k-git');await Bp.waitForSelector('#uygulama:not([hidden])');
 await A.bringToFront();await A.click('[data-open=ingilizce]');await A.click('[data-sev=B1]');await A.waitForSelector('.kart');await A.fill('#f-cum','yarim kalan');
 await Bp.bringToFront();for(const t of['satranc','spor']){if(await Bp.$('[data-open='+t+']'))await Bp.click('[data-open='+t+']');await Bp.click('form.f .go');await Bp.waitForTimeout(400);ok(await Bp.$('.cine'),t+' sahnesi kendiliginden oynadi');await gec(Bp);await Bp.waitForTimeout(200)}

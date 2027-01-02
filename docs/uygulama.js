@@ -7,9 +7,21 @@ const T=[
 {id:'spor',ad:'Spor',kural:'En az 15 dakika, türü serbest'},
 {id:'kitap',ad:'Kitap',kural:'En az 10 sayfa, kaldığın sayfayı yaz'},
 {id:'ingilizce',ad:'İngilizce',kural:'Günün kelimesi ve onunla 1 cümle'},
-{id:'kultur',ad:'Kültür',kural:'Günün konusunu oku, tek cümleyle cevapla'}];
+{id:'kultur',ad:'Kültür',kural:'3 konudan birini seç, tek cümleyle cevapla'}];
+/* yan gorevler: her gun 3'u sirayla gelir, ust uste iki gun ayni gorev cikmaz. aksam: bir gun onceden soylenir */
+const YAN=[
+{id:'telefon',ad:'Telefonsuz uyku',kural:'Dün gece yatmadan 30 dakika önce telefonu bıraktın',aksam:'Bu gece yatmadan 30 dakika önce telefonu bırak.'},
+{id:'oda',ad:'Odayı topla',kural:'10 dakika yeter'},
+{id:'beceri',ad:'Yeni beceri',kural:'10 dakika çizim, enstrüman, kodlama, ne istersen'},
+{id:'erken',ad:'Erken kalk',kural:'Bu sabah 08.00\'den önce kalktın',aksam:'Yarın 08.00\'den önce kalk.'},
+{id:'beslen',ad:'Kaliteli beslen',kural:'Düzgün iki öğün ye, birinde sebze olsun'},
+{id:'ara',ad:'Birini ara',kural:'Ailenden biri ya da eski bir arkadaşın'},
+{id:'is',ad:'Ertelediğin işi bitir',kural:'Fatura, mail, randevu, hangisi bekliyorsa'},
+{id:'gunluk',ad:'Günlük yaz',kural:'3 cümle yeter'}];
+const CEP={yan:5,film:15,kisi:28,boss:'2027-01-11'};
 /* tepkiler: [sunucudaki numara, yazi]; numara degisirse eski tepkiler karisir */
 const LAF=[[0,'Helal'],[1,'Yalan söyleme lan'],[3,'Vay amk']],FLAF=[[0,'İzledim'],[1,'Harika film'],[2,'İzleyeceğim']];
+const ALAN={az:3,cok:6};
 const SEV={A1:'Başlangıç',A2:'Temel',B1:'Orta',B2:'Orta üstü',C1:'İleri'};
 const COL=['#e2331f','#ffc928','#2f7de0','#f3f3ef','#23a094','#f27fb2','#7a4fd0','#ff8a1f','#3b3e45','#8ccf3f'];
 const UCI='e2e4 e7e5 f2f4 e5f4 f1c4 d8h4 e1f1 b7b5 c4b5 g8f6 g1f3 h4h6 d2d3 f6h5 f3h4 h6g5 h4f5 c7c6 g2g4 h5f6 h1g1 c6b5 h2h4 g5g6 h4h5 g6g5 d1f3 f6g8 c1f4 g5f6 b1c3 f8c5 c3d5 f6b2 f4d6 c5g1 e4e5 b2a1 f1e2 b8a6 f5g7 e8d8 f3f6 g8f6 d6e7'.split(' ');
@@ -17,7 +29,7 @@ const UCI='e2e4 e7e5 f2f4 e5f4 f1c4 d8h4 e1f1 b7b5 c4b5 g8f6 g1f3 h4h6 d2d3 f6h5
 const D=86400000,ms=k=>Date.parse(k+'T00:00:00Z'),key=t=>new Date(t).toISOString().slice(0,10),add=(k,n)=>key(ms(k)+n*D),diff=(a,b)=>Math.round((ms(b)-ms(a))/D);
 const fmt=(k,o)=>new Intl.DateTimeFormat('tr-TR',{timeZone:'UTC',...o}).format(ms(k));
 /* ---------- VERI ---------- */
-let S={day:'',late:false,players:[],logs:{},react:{},kitap:[],film:[]},ME=null;
+let S={day:'',late:false,players:[],logs:{},react:{},kitap:[],film:[],yan:[]},ME=null;
 const rnd=(...a)=>{let h=2166136261;for(const c of a.join('|')){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}h^=h>>>13;h=Math.imul(h,1540483477);h^=h>>>15;return(h>>>0)/4294967296};
 const log=(p,d)=>S.logs[p+'_'+d]||{t:{},n:[]};
 const wlog=(p,d)=>S.logs[p+'_'+d]??={t:{},n:[]};
@@ -30,6 +42,7 @@ function kur(v){S.players=v.oyuncu.map(o=>({id:o.id,ad:o.ad,c:o.c,j:o.j,sus:o.su
 S.logs={};for(const a of v.ay){const[y,m]=a.m.split('-');for(const[g,x]of Object.entries(a.g||{}))wlog(a.u,`${y}-${m.padStart(2,0)}-${g.padStart(2,0)}`).t=x}
 for(const d of v.durt){const k=String(d.d);wlog(d.to,`${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6)}`).n.push(d.f)}
 S.kitap=v.kitap.map(k=>({...k})).sort((a,b)=>a.id<b.id?-1:1);S.film=v.film.map(f=>{const k=String(f.d);return{...f,g:`${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6)}`}});
+S.yan=v.yan.map(y=>({...y}));
 S.react={};for(const t of v.tepki)(S.react[t.e]??={})[t.f]=t.n}
 const me=()=>S.players.find(p=>p.id===ME);
 /* ---------- YARIS TAKVIMI: katilima gore 1 ya da 2 hafta ---------- */
@@ -50,12 +63,22 @@ const total=(p,t)=>{let n=0;for(let d=js(p);d<=S.day;d=add(d,1))if(log(p.id,d).t
 const gunSayi=g=>+g.replaceAll('-',''),aktif=()=>S.kitap.find(k=>!k.bit&&!k.bir),bitenler=()=>S.kitap.filter(k=>k.bit).sort((a,b)=>a.bit-b.bit||(a.id<b.id?-1:1));
 const gunlerim=()=>Object.keys(S.logs).filter(k=>k.startsWith(ME+'_')).sort().map(k=>S.logs[k].t);
 const sonOkuma=()=>gunlerim().map(t=>t.kitap).filter(x=>x?.b&&S.kitap.some(k=>k.id===x.b)).at(-1);
+/* ---------- YAN GOREV ---------- */
+const yanGun=g=>{const i=diff(DENEME,g)*3;return[0,1,2].map(k=>YAN[(i+k)%YAN.length])};
+const yanim=()=>S.yan.find(y=>y.u===ME&&y.d===gunSayi(S.day))||{y:[],e:'',n:''};
+const yanBugun=()=>{const k=yanim();return yanGun(S.day).map(x=>x.id===k.e?YAN.find(y=>y.id===k.n)||x:x)};
+function yanYaz(o){const gun=S.day,d=gunSayi(gun);S.yan=S.yan.filter(y=>!(y.u===ME&&y.d===d));S.yan.push({...o,u:ME,d});draw();Veri.yan(gun,o).catch(ters)}
+/* ilk savastan onceki hafta biriken vurus; kisi basina siniri var ki Velet savas baslamadan olmesin */
+function cephane(){const a=gunSayi(R.basla),b=gunSayi(CEP.boss),ic=d=>d>=a&&d<b;let n=0;for(const y of S.yan)if(ic(y.d))n+=y.y.length*CEP.yan;n+=new Set(S.film.filter(f=>ic(f.d)).map(f=>f.u)).size*CEP.film;const ust=S.players.length*CEP.kisi;return{n:Math.min(n,ust),ust}}
 /* ---------- KELIME VE KONU: sira kisiye ozel, ama her acilista ayni ---------- */
 const SZ={};for(const k in ICERIK.kelime)for(const x of ICERIK.kelime[k])SZ[x.w]=x;
 const sirala=(a,f)=>[...a].sort((x,y)=>rnd(ME,f(x))-rnd(ME,f(y)));
 function gunKelime(){const p=me();if(!p.sev)return null;const kul=new Set([...p.bil,...gunlerim().map(t=>t.ingilizce?.v.split(':')[0].toLowerCase())]),L=Object.keys(SEV);
 for(const s of L.slice(L.indexOf(p.sev))){const x=sirala(ICERIK.kelime[s],x=>x.w).find(x=>!kul.has(x.w));if(x)return x}return null}
-function gunKonu(){const p=me(),kul=new Set([...p.atl,...gunlerim().map(t=>t.kultur?.v.split(':')[0])]);return sirala(p.alan.flatMap(a=>ICERIK.kultur[a]?.konu||[]),x=>x.ko).find(x=>!kul.has(x.ko))||null}
+/* her gun 3 ayri alandan 3 konu. Konular ikiye bolunur, gunler sirayla bir yariyi kullanir: ust uste iki gun ayni konu cikmaz */
+function gunKonular(){const p=me(),g=S.day,kul=new Set([...p.atl,...gunlerim().map(t=>t.kultur?.v.split(':')[0])]),tekGun=diff(DENEME,g)&1;
+return[...p.alan].filter(a=>ICERIK.kultur[a]).sort((a,b)=>rnd(ME,g,a)-rnd(ME,g,b)).map(a=>{const l=sirala(ICERIK.kultur[a].konu,x=>x.ko).map((x,i)=>[x,i&1]).filter(([x])=>!kul.has(x.ko)).sort((x,y)=>rnd(ME,g,x[0].ko)-rnd(ME,g,y[0].ko));const x=(l.find(y=>y[1]===tekGun)||l[0])?.[0];return x&&{...x,alan:a}}).filter(Boolean).slice(0,3)}
+const secili=()=>gunKonular().find(x=>x.ko===konuSec);
 /* aralikli tekrar: 1, 3 ve 7 gun once ogrenilenler sorulur */
 const tekrarlar=()=>[1,3,7].map(n=>({n,x:SZ[log(ME,add(S.day,-n)).t.ingilizce?.v.split(':')[0].toLowerCase()]})).filter(o=>o.x);
 const siklar=x=>{const d=ICERIK.kelime[x.sev].filter(y=>y.w!==x.w&&y.tr!==x.tr).sort((a,b)=>rnd(S.day,x.w,a.w)-rnd(S.day,x.w,b.w)).slice(0,3);return[x,...d].sort((a,b)=>rnd(a.w,S.day)-rnd(b.w,S.day))};
@@ -67,7 +90,7 @@ for(const m of(await r.json()).matches||[]){if(m.rule?.id==='UPPERCASE_SENTENCE_
 const sporTur=v=>{const x=(v||'').toLocaleLowerCase('tr');return/şınav|sinav|plank|burpee/.test(x)?'sinav':/mekik|karın|crunch/.test(x)?'mekik':/\bip\b|ip atla/.test(x)?'ip':/koş|kos|yürü|yuru|tempo|adım|halı saha|futbol|basket|voleybol|tenis/.test(x)?'bant':'halter'};
 const mod=(c,m)=>c?(c-1)%m+1:0;
 /* ---------- EKRAN ---------- */
-let tab='gorev',sahne='satranc',open=null,err='',cam='grup',tek={},uyari=null,alanSec=false,birak=false,tt;
+let tab='gorev',sahne='satranc',open=null,err='',cam='grup',tek={},uyari=null,alanSec=false,konuSec=null,birak=false,tt;
 const hash=()=>{const h=location.hash.slice(1);if(['gorev','pist','akis','ayar'].includes(h))tab=h};hash();
 function toast(h,t=4200){const e=$('#toast');e.innerHTML=h;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,t)}
 const FORM={
@@ -77,8 +100,9 @@ kitap:()=>{const k=aktif();return k?`<p class="oz"><b>${esc(k.ad)}</b><br>${k.sf
 :`<label for="f-kad">Kitabın adı<input id="f-kad" name="kad" maxlength="80" placeholder="Suç ve Ceza"></label><label for="f-top">Toplam kaç sayfa?<input id="f-top" name="top" type="number" inputmode="numeric" min="1" max="5000"></label><label for="f-bas">Bugün kaçıncı sayfadan başladın?<input id="f-bas" name="bas" type="number" inputmode="numeric" min="0" max="5000" value="0"></label><label for="f-sf">Şimdi kaçıncı sayfadasın?<input id="f-sf" name="sf" type="number" inputmode="numeric" min="1" max="5000"></label>`},
 ingilizce:()=>{const p=me();if(!p.sev)return`<p class="oz">İngilizce seviyeni seç, kelimeler ona göre gelsin. Sonra Ayarlar'dan değiştirebilirsin.</p>${sevSec()}`;
 const x=gunKelime(),tk=tekrarlar();return tk.map(({n,x:y})=>`<div class="tekrar"><p>${n===1?'Dün':n+' gün önce'} öğrendin: <b>${y.w}</b> ne demek?</p><div class="row">${siklar(y).map(z=>{const c=tek[y.w];return`<button type="button" data-tek="${y.w}|${z.w}" ${c?'disabled':''} class="${c&&z===y?'dogru':c===z.w?'yanlis':''}">${esc(z.tr)}</button>`}).join('')}</div></div>`).join('')+(x?`<div class="kart"><b>${x.w}</b><span>${esc(x.tr)}</span><i>${esc(x.or)}</i></div><label for="f-cum">Bu kelimeyle kendi cümleni yaz<input id="f-cum" name="cum" maxlength="160" autocapitalize="sentences" autocomplete="off"></label>${p.bild===S.day?'':'<button type="button" data-gec="kelime">Bunu biliyorum, değiştir (günde 1)</button>'}<p class="key" style="margin:0">Cümlen gramer kontrolü için LanguageTool'a gönderilir.</p>`:'<p class="oz">Bütün kelimeleri bitirdin! Kendi bulduğun bir kelimeyle cümle yaz.</p><label for="f-kel">Kelime<input id="f-kel" name="kel" maxlength="40"></label><label for="f-cum">Cümle<input id="f-cum" name="cum" maxlength="160"></label>')},
-kultur:()=>{const p=me(),x=gunKonu();if(!p.alan.length||alanSec)return`<p class="oz">En fazla 3 alan seç, konular oradan gelsin.</p>${alanSecim()}${p.alan.length?'<button type="button" class="go" data-alantamam>Tamam</button>':''}`;
-return x?`<div class="kart"><b>${esc(x.ko)}</b><span>${esc(x.so)}</span><i>${ICERIK.kultur[x.alan].ad}</i></div><p style="margin:0"><a target="_blank" rel="noopener" href="https://tr.wikipedia.org/w/index.php?search=${encodeURIComponent(x.ko)}">Vikipedi'de oku</a></p><label for="f-not">Cevabın<input id="f-not" name="not" maxlength="160" placeholder="Tek cümle yeter"></label>${p.atld===S.day?'':'<button type="button" data-gec="konu">Konuyu değiştir (günde 1)</button>'}`:'<p class="oz">Alanlarındaki konular bitti. Kendi konunu yaz ya da Ayarlar\'dan yeni alan seç.</p><label for="f-not">Ne öğrendin?<input id="f-not" name="not" maxlength="160"></label>'},
+kultur:()=>{const p=me();if(p.alan.length<ALAN.az||alanSec)return`<p class="oz">En az ${ALAN.az}, en fazla ${ALAN.cok} alan seç. Her gün bunlardan 3 konu çıkar. Şu an ${p.alan.length} seçili.</p>${alanSecim()}${p.alan.length>=ALAN.az?'<button type="button" class="go" data-alantamam>Tamam</button>':''}`;
+const l=gunKonular(),x=secili();
+return l.length?`<p class="oz">Bugünün 3 konusu. Birini seç, oku, cevapla.</p><div class="konular">${l.map(y=>`<button type="button" class="kart" data-konu="${esc(y.ko)}" aria-pressed="${y===x||y.ko===x?.ko}"><i>${ICERIK.kultur[y.alan].ad}</i><b>${esc(y.ko)}</b><span>${esc(y.so)}</span></button>`).join('')}</div>${x?`<p style="margin:0"><a target="_blank" rel="noopener" href="https://tr.wikipedia.org/w/index.php?search=${encodeURIComponent(x.ko)}">${esc(x.ko)}, Vikipedi'de oku</a></p><label for="f-not">Cevabın<input id="f-not" name="not" maxlength="160" placeholder="Tek cümle yeter"></label>`:''}`:'<p class="oz">Alanlarındaki konular bitti. Kendi konunu yaz ya da Ayarlar\'dan yeni alan seç.</p><label for="f-not">Ne öğrendin?<input id="f-not" name="not" maxlength="160"></label>'},
 film:()=>`<label for="f-film">Hangi filmi izledin?<input id="f-film" name="film" maxlength="80"></label><fieldset class="puan"><legend>Puanın</legend>${[1,2,3,4,5].map(i=>`<label><input type="radio" name="puan" value="${i}" ${i===4?'checked':''}><span>${i}</span></label>`).join('')}</fieldset><label for="f-yor">Yorumun (istersen)<input id="f-yor" name="yor" maxlength="160"></label>`};
 const sevSec=()=>`<div class="row">${Object.entries(SEV).map(([k,v])=>`<button type="button" data-sev="${k}" aria-pressed="${me().sev===k}">${k} ${v}</button>`).join('')}</div>`;
 const alanSecim=()=>`<div class="row">${Object.entries(ICERIK.kultur).map(([k,v])=>`<button type="button" data-alan="${k}" aria-pressed="${me().alan.includes(k)}">${v.ad}</button>`).join('')}</div>`;
@@ -93,13 +117,14 @@ if(sf<=bas)return[,`${bas}. sayfadan ileride olmalısın.`];if(sf-bas<10&&sf<top
 const bit=sf===top;return[`${ad}, ${sf-bas} sayfa${bit?' ve kitap bitti':''}`,,{n:sf-bas,id:k?k.id:ME+'_'+Date.now(),k:{ad,top,sf,bas:k?k.bas:gunSayi(S.day),bit:bit?gunSayi(S.day):0,bir:false}}]}
 if(id==='ingilizce'){const x=gunKelime(),w=(x?x.w:g('kel')).toLowerCase(),c=g('cum'),kok=w.length>4?w.replace(/(e|y)$/,''):w;if(!w)return[,'Önce kelimeyi yaz.'];if(!c.toLowerCase().includes(kok))return[,`Cümlenin içinde "${w}" geçmeli.`];if(c.split(/\s+/).length<4)return[,'Cümle en az 4 kelime olsun.'];if(x&&c.toLowerCase().replace(/\W/g,'')===x.or.toLowerCase().replace(/\W/g,''))return[,'Örneği kopyalama, kendi cümleni kur.'];return[`${w}: ${c}`]}
 if(id==='film')return g('film')?[g('film'),,{p:+g('puan')||3,y:g('yor')}]:[,'Filmin adını yaz.'];
-const x=gunKonu();return g('not').length>=8?[(x?x.ko+': ':'')+g('not')]:[,'Tek cümlelik bir cevap yaz.']}
+const x=secili();return g('not').length>=8?[(x?x.ko+': ':'')+g('not')]:[,'Tek cümlelik bir cevap yaz.']}
 function vGorev(){const p=me(),l=log(ME,S.day),n=cnt(ME,S.day),z=zincir(p),r=yarislar().at(-1);
 return `<div class="stats"><div><b>${z.n}</b><span>gün zincir</span></div><div><b>${n}/5</b><span>bugün</span></div><div><b>${metre(p,r)} m</b><span>bu yarış</span></div><div><b>${z.left}</b><span>dondurma hakkı</span></div></div>
 <div class="links" aria-hidden="true">${z.days.slice(-12).map(([,s])=>`<i class="${s}"></i>`).join('')}</div>
-<p class="key"><b>${n>=R.zincir?'Zincir bugün güvende.':`Zincir: ${n}/${R.zincir}, ${R.zincir-n} görev kaldı.`}</b> ${n===5?'Beşte beş, +10 metre aldın.':n>=R.zincir?'İstersen beşi tamamla, +10 metre.':`Zincir için 5 değil, herhangi ${R.zincir} görev yeter.`} Mavi halka dondurma hakkıdır.</p>
-${T.map(t=>{const x=l.t[t.id];return `<div class="task"><div class="r"><span class="dot ${x?'on':''}"></span><div><h3>${t.ad}</h3><p>${x?esc(x.v):t.kural}</p></div>${x?`<button data-undo="${t.id}">Geri al</button>`:open===t.id?'':`<button data-open="${t.id}">Yaptım</button>`}</div>${!x&&open===t.id?`<form class="f" data-task="${t.id}" novalidate>${FORM[t.id]()}${hataHtml()}${(t.id==='ingilizce'&&!p.sev)||(t.id==='kultur'&&(!p.alan.length||alanSec))?'':`<button class="go">${uyari?'Böyle kaydet':'Tamamla'}</button>`}</form>`:''}</div>`}).join('')}
-${(()=>{const f=S.film.find(f=>f.u===ME&&f.g===S.day);return`<h2 class="ara">Ek görev</h2><div class="task"><div class="r"><span class="dot ${f?'on':''}"></span><div><h3>Film izle</h3><p>${f?`${esc(f.ad)} ${yildiz(f.p)}`:'Filmini ve puanını yaz, akışta görünsün'}</p></div>${f?'<button data-filmsil>Geri al</button>':open==='film'?'':'<button data-open="film">İzledim</button>'}</div>${!f&&open==='film'?`<form class="f" data-task="film" novalidate>${FORM.film()}${hataHtml()}<button class="go">Paylaş</button></form>`:''}</div>`})()}
+<p class="key"><b>${n>=R.zincir?'Zincir bugün güvende.':`Zincir: ${n}/${R.zincir}, ${R.zincir-n} görev kaldı.`}</b> ${n===5?'Beşte beş, +10 metre aldın.':n>=R.zincir?'İstersen beşi tamamla, +10 metre.':!n?`İstediğin görevden başla, sıra yok. Zincir için herhangi ${R.zincir} görev yeter.`:`Zincir için 5 değil, herhangi ${R.zincir} görev yeter.`} Mavi halka dondurma hakkıdır.</p>
+${T.map(t=>{const x=l.t[t.id];return `<div class="task"><div class="r"><span class="dot ${x?'on':''}"></span><div><h3>${t.ad}</h3><p>${x?esc(x.v):t.kural}</p></div>${x?`<button data-undo="${t.id}">Geri al</button>`:open===t.id?'<button data-kapat>Kapat</button>':`<button data-open="${t.id}">Yaptım</button>`}</div>${!x&&open===t.id?`<form class="f" data-task="${t.id}" novalidate>${FORM[t.id]()}${hataHtml()}${(t.id==='ingilizce'&&!p.sev)||(t.id==='kultur'&&(p.alan.length<ALAN.az||alanSec||gunKonular().length&&!secili()))?'':`<button class="go">${uyari?'Böyle kaydet':'Tamamla'}</button>`}</form>`:''}</div>`}).join('')}
+${(()=>{const k=yanim(),yr=yanGun(add(S.day,1)).filter(x=>x.aksam),c=cephane();return`<h2 class="ara">Günün yan görevleri</h2><p class="key">Zinciri etkilemez, istersen yaparsın. ${S.day<R.basla?`4 Ocak'tan sonra her biri ${CEP.yan} cephane olur, 11 Ocak'ta Velet'e ilk vuruş olarak gider.`:S.day<CEP.boss?`Her biri ${CEP.yan} cephane. Grubun cephanesi <b>${c.n} / ${c.ust}</b>, 11 Ocak'ta Velet'e ilk vuruş olarak gider.`:''}</p>${yanBugun().map(x=>{const ok=k.y.includes(x.id);return`<div class="task"><div class="r"><span class="dot ${ok?'on':''}"></span><div><h3>${x.ad}</h3><p>${x.kural}</p>${ok||k.e?'':`<button class="ince" data-yandeg="${x.id}">Değiştir (günde 1)</button>`}</div><button data-yan="${x.id}">${ok?'Geri al':'Yaptım'}</button></div></div>`}).join('')}${yr.length?`<p class="yarin"><b>Yarın için:</b> ${yr.map(x=>x.aksam).join(' ')}</p>`:''}`})()}
+${(()=>{const f=S.film.find(f=>f.u===ME&&f.g===S.day);return`<div class="filmk">${f?`<div class="r"><div><b>Bugünkü filmin</b><p>${esc(f.ad)} ${yildiz(f.p)}</p></div><button data-filmsil>Geri al</button></div>`:open==='film'?`<div class="r"><div><h3>Film ekle</h3></div><button data-kapat>Kapat</button></div><form class="f" data-task="film" novalidate>${FORM.film()}${hataHtml()}<button class="go">Paylaş</button></form>`:'<button data-open="film">+ Film ekle</button>'}</div>`})()}
 ${bitenler().length?`<h2 class="ara">Kitap vitrinim</h2><ul class="vitrin">${bitenler().reverse().map(k=>`<li><b>${esc(k.ad)}</b><span>${k.top} sayfa</span></li>`).join('')}</ul>`:''}`}
 const hataHtml=()=>(err?`<p class="err" role="alert">${esc(err)}</p>`:'')+(uyari?`<div class="uyar" role="alert"><b>Şunlara bir bak:</b>${uyari.l.map(x=>`<p>${esc(x)}</p>`).join('')}<p>Düzeltip tekrar gönderebilir ya da böyle kaydedebilirsin.</p></div>`:'')
 function vPist(){const rs=yarislar(),r=rs.at(-1),s=sira(r),mx=Math.max(r.fin,s[0].m),g=rs.at(-2),kal=diff(S.day,r.e);
@@ -115,12 +140,12 @@ return `<div style="padding-block:22px"><h2 style="font-size:26px;margin-bottom:
 function vAyar(){const sus=me().sus===S.day;return `<div class="ayar"><h2>Ayarlar</h2>
 <div class="task"><div class="r"><div><h3>Bugün beni dürtmeyin</h3><p>Yarın kendiliğinden kapanır.</p></div><button data-sus aria-pressed="${sus}">${sus?'Açık':'Kapalı'}</button></div></div>
 <div class="task"><h3>İngilizce seviyem</h3><p>Günün kelimesi bu seviyeden gelir.</p>${sevSec()}</div>
-<div class="task"><h3>Kültür alanlarım</h3><p>En fazla 3 alan. Günün konusu bunlardan gelir.</p>${alanSecim()}</div>
+<div class="task"><h3>Kültür alanlarım</h3><p>En az ${ALAN.az}, en fazla ${ALAN.cok} alan. Her gün bunlardan 3 konu çıkar, birini seçersin.</p>${alanSecim()}</div>
 <div class="task"><div class="r"><div><h3>Görev sahneleri</h3><p>Görevi bitirince kendiliğinden oynar. Sadece bu cihaz için geçerli.</p></div><button data-sahneler aria-pressed="${!RM}">${RM?'Kapalı':'Açık'}</button></div></div>
 <div class="task"><div class="r"><div><h3>Yedek al</h3><p>Bütün grubun kayıtlarını tek dosya olarak indirir.</p></div><button data-yedek>İndir</button></div></div>
 <div class="task"><div class="r"><div><h3>Çıkış yap</h3><p>${esc(me().ad)} olarak giriş yaptın.</p></div><button data-cikis>Çıkış</button></div></div>
 <h2 style="margin-top:28px">Ana ekrana ekle</h2><dl><dt>iPhone</dt><dd>Siteyi Safari'de aç, paylaş düğmesine bas, "Ana Ekrana Ekle"yi seç.</dd><dt>Android</dt><dd>Chrome'da sağ üstteki üç noktaya bas, "Ana ekrana ekle"yi seç.</dd></dl>
-<h2 style="margin-top:28px">Kurallar</h2><dl><dt>Zincir</dt><dd>Günde en az 3 görev zinciri korur. Ayda 2 dondurma hakkın var, kaçırdığın günde kendiliğinden harcanır. Gün gece 04.00'te biter.</dd><dt>Yarış</dt><dd>Her görev 10 metre. Beşini de yaparsan +10 metre. Haftalık bitiş 210 metre, en uzağa giden kazanır.</dd><dt>Kitap</dt><dd>Kaldığın sayfayı yazarsın, en az 10 sayfa sayılır. Çok okumak fazla metre vermez ama kitabını bitirir, biten kitap vitrine girer.</dd><dt>İngilizce</dt><dd>Öğrendiğin kelime 1, 3 ve 7 gün sonra sana tekrar sorulur.</dd><dt>Dürtme</dt><dd>21.00'den sonra 3 görevin altında kalan dürtülebilir. Uyanıp 3'e tamamlarsa ikiniz de 5 metre alırsınız.</dd><dt>Yarış süresi</dt><dd>Katılım 2 hafta üst üste %70'i geçerse yarış 2 haftalık olur, %50'nin altına düşerse haftalığa döner. Haftalıkta 2 hafta üst üste %50'nin altında kalırsa bitiş 140 metreye iner.</dd></dl></div>`}
+<h2 style="margin-top:28px">Kurallar</h2><dl><dt>Zincir</dt><dd>Günde en az 3 görev zinciri korur. Ayda 2 dondurma hakkın var, kaçırdığın günde kendiliğinden harcanır. Gün gece 04.00'te biter.</dd><dt>Yarış</dt><dd>Her görev 10 metre. Beşini de yaparsan +10 metre. Haftalık bitiş 210 metre, en uzağa giden kazanır.</dd><dt>Kitap</dt><dd>Kaldığın sayfayı yazarsın, en az 10 sayfa sayılır. Çok okumak fazla metre vermez ama kitabını bitirir, biten kitap vitrine girer.</dd><dt>İngilizce</dt><dd>Öğrendiğin kelime 1, 3 ve 7 gün sonra sana tekrar sorulur.</dd><dt>Yan görevler</dt><dd>Her gün herkese aynı 3 görev gelir, birini değiştirebilirsin. Zinciri ve metreyi etkilemez, bossa hasar için birikir. Haftanın ilk filmi 15 hasar verir.</dd><dt>Dürtme</dt><dd>21.00'den sonra 3 görevin altında kalan dürtülebilir. Uyanıp 3'e tamamlarsa ikiniz de 5 metre alırsınız.</dd><dt>Yarış süresi</dt><dd>Katılım 2 hafta üst üste %70'i geçerse yarış 2 haftalık olur, %50'nin altına düşerse haftalığa döner. Haftalıkta 2 hafta üst üste %50'nin altında kalırsa bitiş 140 metreye iner.</dd></dl></div>`}
 function chrome(){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
 $('#date').textContent=fmt(S.day,{weekday:'long',day:'numeric',month:'long'});
 $('#stage').hidden=tab==='akis'||tab==='ayar';$('#stage').classList.toggle('tall',tab==='pist');$('#stage').classList.toggle('night',tab==='pist'?S.late:['spor','kultur'].includes(sahne));
@@ -132,26 +157,31 @@ $('#ch').textContent=n||sahne==='kitap'?a:'Henüz başlamadı';$('#cp').textCont
 $('#sw').innerHTML=((sahne==='kitap'?sonOkuma():c)?'<button data-replay>Tekrar izle</button>':'')+T.map(t=>`<button data-sahne="${t.id}" aria-pressed="${sahne===t.id}">${t.ad}</button>`).join('')}}
 /* yeniden cizerken yarim kalan form silinmesin */
 function draw(){if(!me())return;const f=$('form.f'),id=f?.dataset.task,eski=f&&Object.fromEntries([...f.elements].filter(x=>x.tagName==='INPUT').map(x=>[x.type==='radio'?x.name+x.value:x.id,[x.value,x.checked]])),odak=document.activeElement?.id,sec=odak&&document.activeElement.selectionStart;
-if(open&&log(ME,S.day).t[open])open=null;open??=T.find(t=>!log(ME,S.day).t[t.id])?.id??null;
+if(open&&log(ME,S.day).t[open])open=null;
 $('#view').innerHTML={gorev:vGorev,pist:vPist,akis:vAkis,ayar:vAyar}[tab]();const y=$('form.f');
 if(y&&y.dataset.task===id)[...y.elements].forEach(x=>{if(x.tagName!=='INPUT')return;const e=eski[x.type==='radio'?x.name+x.value:x.id];if(e){if(x.type!=='radio')x.value=e[0];x.checked=e[1]}});
 if(odak&&y){const o=document.getElementById(odak);if(o&&o!==document.activeElement&&y.contains(o)){o.focus({preventScroll:true});try{o.setSelectionRange(sec,sec)}catch{}}}
 chrome();G?.sync()}
 function go(t){tab=t;err='';history.replaceState(null,'','#'+t);draw()}
 /* ---------- OLAYLAR ---------- */
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+document.addEventListener('click',e=>{/* satirin tamami basilabilir */
+const b=e.target.closest('button')||(e.target.closest('a,form')?null:e.target.closest('.task .r')?.querySelector('[data-open]'));if(!b)return;const d=b.dataset;
 if(d.tab)go(d.tab);
 else if(d.open){open=d.open;err='';uyari=null;birak=false;if(open!=='film')sahne=open;draw();$('form.f input')?.focus({preventScroll:true})}
+else if('kapat' in d){open=null;err='';uyari=null;draw()}
+else if(d.yan){const k=yanim(),v=k.y.includes(d.yan);yanYaz({y:v?k.y.filter(x=>x!==d.yan):[...k.y,d.yan],e:k.e,n:k.n});if(!v)toast(S.day>=R.basla&&S.day<CEP.boss?`Eline sağlık. +${CEP.yan} cephane.`:'Eline sağlık.')}
+else if(d.yandeg){const k=yanim(),var_=[...yanGun(S.day),...yanGun(add(S.day,-1))].map(x=>x.id);if(k.e||k.y.includes(d.yandeg))return;const y=sirala(YAN.filter(x=>!var_.includes(x.id)),x=>S.day+x.id)[0];yanYaz({y:k.y,e:d.yandeg,n:y.id})}
 else if(d.undo==='kitap'&&log(ME,S.day).t.kitap?.b){const gun=S.day,x=log(ME,gun).t.kitap,k=S.kitap.find(k=>k.id===x.b);delete wlog(ME,gun).t.kitap;if(k){k.sf=Math.max(0,k.sf-x.n);k.bit=0;k.bir=false}open='kitap';draw();const{id,u,...kk}=k||{};(k?Veri.kitapGeri(gun,id,kk):Veri.geri(gun,'kitap')).catch(ters)}
 else if('birak' in d){if(!birak){birak=true;return draw()}birak=false;const k=aktif();if(k){k.bir=true;draw();Veri.kitapBirak(k.id).catch(ters)}}
 else if('filmsil' in d){const gun=S.day;S.film=S.film.filter(f=>!(f.u===ME&&f.g===gun));draw();Veri.filmSil(gun).catch(ters)}
 else if(d.sev){me().sev=d.sev;draw();Veri.ayar({sev:d.sev}).catch(ters)}
-else if(d.alan){const p=me();if(p.alan.includes(d.alan))p.alan=p.alan.filter(a=>a!==d.alan);else if(p.alan.length>2)return toast('En fazla 3 alan seçebilirsin. Önce birini kaldır.');else p.alan=[...p.alan,d.alan];if(tab==='gorev')alanSec=true;draw();Veri.ayar({alan:p.alan}).catch(ters)}
+else if(d.alan){const p=me(),v=p.alan.includes(d.alan);if(v&&tab==='ayar'&&p.alan.length<=ALAN.az)return toast(`En az ${ALAN.az} alan kalmalı. Önce yenisini ekle.`);if(!v&&p.alan.length>=ALAN.cok)return toast(`En fazla ${ALAN.cok} alan seçebilirsin. Önce birini kaldır.`);p.alan=v?p.alan.filter(a=>a!==d.alan):[...p.alan,d.alan];if(tab==='gorev')alanSec=true;draw();Veri.ayar({alan:p.alan}).catch(ters)}
+else if(d.konu){konuSec=d.konu;err='';draw();$('#f-not')?.focus({preventScroll:true})}
 else if('alantamam' in d){alanSec=false;draw()}
 else if(d.tek){const[w,c]=d.tek.split('|');tek[w]=c;draw();toast(w===c?'Doğru, hatırladın.':`Olmadı. ${w}: ${esc(SZ[w].tr)}`)}
-else if(d.gec){const p=me(),k=d.gec==='kelime',x=k?gunKelime():gunKonu();if(!x)return;uyari=null;err='';const y=k?{bil:[...p.bil,x.w].slice(-600),bild:S.day}:{atl:[...p.atl,x.ko].slice(-600),atld:S.day};Object.assign(p,y);draw();Veri.ayar(y).catch(ters)}
+else if(d.gec){const p=me(),x=gunKelime();if(!x)return;uyari=null;err='';const y={bil:[...p.bil,x.w].slice(-600),bild:S.day};Object.assign(p,y);draw();Veri.ayar(y).catch(ters)}
 else if(d.undo){const gun=S.day;delete wlog(ME,gun).t[d.undo];open=d.undo;draw();Veri.geri(gun,d.undo).catch(ters)}
-else if(d.sahne){sahne=d.sahne;draw()}
+else if(d.sahne){sahne=d.sahne;/* gorev de acilir; yarim yazilmis form varsa ona dokunma */const f=$('form.f'),dolu=f&&[...f.elements].some(x=>x.tagName==='INPUT'&&(x.type==='radio'?x.checked!==x.defaultChecked:x.value!==x.defaultValue));if(tab==='gorev'&&!dolu&&!log(ME,S.day).t[sahne]){open=sahne;err='';uyari=null;birak=false}draw()}
 else if(d.cam){cam=d.cam;G?.resetCam();chrome();G?.wake()}
 else if(b.id==='skip')G?.skip();
 else if('replay' in d)G?.play(sahne,null,true);

@@ -27,7 +27,7 @@ service cloud.firestore {
       allow update: if giris() && ben() == id
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['c', 'sus', 'sev', 'alan', 'bil', 'bild', 'atl', 'atld'])
         && request.resource.data.get('sev', 'A1') in ['A1', 'A2', 'B1', 'B2', 'C1']
-        && request.resource.data.get('alan', []) is list && request.resource.data.get('alan', []).size() <= 3
+        && request.resource.data.get('alan', []) is list && request.resource.data.get('alan', []).size() <= 6
         && request.resource.data.get('bil', []) is list && request.resource.data.get('bil', []).size() <= 600
         && request.resource.data.get('atl', []) is list && request.resource.data.get('atl', []).size() <= 600
         && request.resource.data.get('bild', '') is string && request.resource.data.get('bild', '').size() <= 10
@@ -89,6 +89,18 @@ service cloud.firestore {
         && request.resource.data.p is int && request.resource.data.p >= 1 && request.resource.data.p <= 5
         && request.resource.data.y is string && request.resource.data.y.size() <= 200 && request.resource.data.s is int;
       allow delete: if uye() && resource.data.u == ben() && resource.data.d == sayi();
+    }
+
+    // Yan gorevler: zincire ve yarisa girmez, sadece kendin, sadece bugun
+    match /yan/{k} {
+      allow read: if uye();
+      allow create, update: if uye() && k == ben() + '_' + string(sayi())
+        && request.resource.data.keys().hasOnly(['u', 'd', 'y', 'e', 'n'])
+        && request.resource.data.u == ben() && request.resource.data.d == sayi()
+        && request.resource.data.y is list && request.resource.data.y.size() <= 3
+        && request.resource.data.y.hasOnly(['telefon', 'oda', 'beceri', 'erken', 'beslen', 'ara', 'is', 'gunluk'])
+        && request.resource.data.e is string && request.resource.data.e.size() <= 10
+        && request.resource.data.n is string && request.resource.data.n.size() <= 10;
     }
 
     match /tepki/{k} {

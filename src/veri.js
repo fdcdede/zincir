@@ -71,14 +71,17 @@ window.Veri = {
   izle(bugun, otuzGunOnce, dun, cb, hataCb) {
     const s = {}, dur = [], ekle = (ad, q) => dur.push(onSnapshot(q, r => {
       s[ad] = r.docs.map(d => ({id: d.id, ...d.data({serverTimestamps: 'estimate'})}));
-      if (s.oyuncu && s.ay && s.durt && s.tepki && s.kitap && s.film) cb({...s, oyuncu: s.oyuncu.map(o => ({...o, j: new Date(o.j.toMillis() - 36e5).toISOString().slice(0, 10)}))});
+      if (s.oyuncu && s.ay && s.durt && s.tepki && s.kitap && s.film && s.yan) cb({...s, oyuncu: s.oyuncu.map(o => ({...o, j: new Date(o.j.toMillis() - 36e5).toISOString().slice(0, 10)}))});
     }, e => hataCb(cevir(e))));
     ekle('oyuncu', collection(db, 'oyuncu'));
     ekle('ay', collection(db, 'ay'));
     ekle('durt', query(collection(db, 'durt'), where('d', '>=', sayi(otuzGunOnce))));
     ekle('tepki', query(collection(db, 'tepki'), where('d', '>=', sayi(dun))));
     ekle('kitap', query(collection(db, 'kitap'), where('u', '==', ben())));
-    ekle('film', query(collection(db, 'film'), where('d', '>=', sayi(dun))));
+    // cephane hesabi icin son 14 gunun filmleri ve yan gorevleri
+    const once = sayi(new Date(Date.parse(bugun + 'T00:00:00Z') - 13 * 864e5).toISOString().slice(0, 10));
+    ekle('film', query(collection(db, 'film'), where('d', '>=', once)));
+    ekle('yan', query(collection(db, 'yan'), where('d', '>=', once)));
     return () => dur.forEach(f => f());
   },
 
@@ -90,13 +93,15 @@ window.Veri = {
   kitapBirak: sar(id => updateDoc(doc(db, 'kitap', id), {bir: true})),
   film: sar((g, o) => setDoc(doc(db, 'film', ben() + '_' + sayi(g)), {...o, u: ben(), d: sayi(g)})),
   filmSil: sar(g => deleteDoc(doc(db, 'film', ben() + '_' + sayi(g)))),
+  // y: yapilanlar, e: degistirilen gorev, n: yerine gelen
+  yan: sar((g, o) => setDoc(doc(db, 'yan', ben() + '_' + sayi(g)), {...o, u: ben(), d: sayi(g)})),
   geri: sar((g, t) => updateDoc(doc(db, 'ay', ben() + '_' + ay(g)), {[`g.${gun(g)}.${t}`]: deleteField()})),
   durt: sar((to, g) => setDoc(doc(db, 'durt', `${to}_${sayi(g)}_${ben()}`), {to, f: ben(), d: sayi(g)})),
   tepki: sar((e, g, n) => { const r = doc(db, 'tepki', e + '_' + ben()); return n === null ? deleteDoc(r) : setDoc(r, {e, f: ben(), d: sayi(g), n}); }),
   ayar: sar(o => updateDoc(doc(db, 'oyuncu', ben()), o)),
   yedek: sar(async () => {
     const o = {alindi: new Date().toISOString()};
-    for (const k of ['oyuncu', 'ay', 'durt', 'tepki', 'kitap', 'film']) o[k] = (await getDocs(collection(db, k))).docs.map(d => { const x = d.data(); delete x.kod; if (x.j) x.j = x.j.toDate().toISOString(); return {id: d.id, ...x}; });
+    for (const k of ['oyuncu', 'ay', 'durt', 'tepki', 'kitap', 'film', 'yan']) o[k] = (await getDocs(collection(db, k))).docs.map(d => { const x = d.data(); delete x.kod; if (x.j) x.j = x.j.toDate().toISOString(); return {id: d.id, ...x}; });
     return o;
   })
 };
