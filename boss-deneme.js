@@ -16,8 +16,8 @@ await an(11);await gir();ok((await yz()).includes('400 / 420'),'can 420, cephane
 await p.fill('#f-vur','30');await p.click('form.f .go');ok((await yz()).includes('385 / 420'),'30 dakika 15 hasar');await bekle(x=>x.cyz==='385 / 420','ekranda vurdu');await cek(2);
 await p.fill('#f-vur','0');await p.click('form.f .go');ok((await p.textContent('#view .err')).includes('sayıyla'),'sifir kabul edilmez');
 await p.click('#t-gorev');await p.click('[data-yan]');ok((await yz()).includes('bossa 5 hasar'),'yan gorev yazisi');ok(await db(()=>JSON.parse(localStorage.db).b.u0_20270111.y['1']===5),'yan gorev bossa yazildi');await p.click('#t-boss');await bekle(x=>x.cyz==='380 / 420','yan gorev vurdu');
-await p.click('#t-gorev');await p.click('[data-open=film]');await p.fill('#f-film','Deneme');await p.click('form.f .go');ok(await db(()=>JSON.parse(localStorage.db).b.u0_20270111.f===15),'film 15');
-await p.click('#t-akis');ok((await yz()).includes('bossa vurdu'),'akista');
+await p.click('#t-akis');await p.click('[data-ak=film]');await p.click('[data-open=film]');await p.fill('#f-film','Deneme');await p.click('form.f .go');ok(await db(()=>JSON.parse(localStorage.db).b.u0_20270111.f===15),'film 15');
+await p.click('[data-ak=akis]');ok((await yz()).includes('bossa vurdu'),'akista');
 await an(13);await gir('u4');ok(await p.$('[data-varim=gec]'),'gec katilma');await p.click('[data-varim=gec]');ok((await yz()).includes('/ 520'),'can 5/7 kadar artti');await p.fill('#f-vur','20');await p.click('form.f .go');
 await an(14);await gir('u5');ok(!await p.$('[data-varim]'),'persembe katilinmaz');ok((await yz()).includes('tavuk'),'vurmayan tavuk');await cek(3);
 await an(16);await gir('u0');ok((await yz()).includes('Geçen hafta')===false&&await p.$('form[data-task=oneri]'),'cumartesi oneri');await p.fill('#f-oad','Kitap okumak');await p.fill('#f-on','20');await p.fill('#f-obr','sayfa');await p.click('form[data-task=oneri] .go');ok((await yz()).includes('günde 20 sayfa'),'oneri dustu');

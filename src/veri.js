@@ -78,9 +78,9 @@ window.Veri = {
     ekle('durt', query(collection(db, 'durt'), where('d', '>=', sayi(otuzGunOnce))));
     ekle('tepki', query(collection(db, 'tepki'), where('d', '>=', sayi(dun))));
     ekle('kitap', query(collection(db, 'kitap'), where('u', '==', ben())));
-    // cephane hesabi icin son 14 gunun filmleri ve yan gorevleri
+    // cephane hesabi icin son 14 gunun yan gorevleri; filmler arsiv oldugu icin hepsi
     const once = sayi(new Date(Date.parse(bugun + 'T00:00:00Z') - 13 * 864e5).toISOString().slice(0, 10));
-    ekle('film', query(collection(db, 'film'), where('d', '>=', once)));
+    ekle('film', collection(db, 'film'));
     ekle('yan', query(collection(db, 'yan'), where('d', '>=', once)));
     // boss: son 10 haftanin kayitlari
     ekle('boss', query(collection(db, 'boss'), where('h', '>=', Math.max(20270111, sayi(new Date(Date.parse(bugun + 'T00:00:00Z') - 70 * 864e5).toISOString().slice(0, 10))))));
