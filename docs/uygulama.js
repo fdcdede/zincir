@@ -1,7 +1,7 @@
 {
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /* ---------- KURALLAR: sayilar tek yerde ---------- */
-const SURUM=10,R={zincir:3,metre:10,tam:10,durt:5,don:2,ust:.7,alt:.5,haftalik:210,ikiHafta:420,hafif:140,max:20,basla:'2027-01-04'};
+const SURUM=11,R={zincir:3,metre:10,tam:10,durt:5,don:2,ust:.7,alt:.5,haftalik:210,ikiHafta:420,hafif:140,max:20,basla:'2027-01-04'};
 const T=[
 {id:'satranc',ad:'Satranç',kural:'1 maç ya da 5 bulmaca'},
 {id:'spor',ad:'Spor',kural:'En az 15 dakika, türü serbest'},
@@ -107,7 +107,7 @@ x+=`<section><h2 class="ara">${son?(d.win?`${d.l.ad} yenildi!`:`${d.l.ad} bu sef
 ${b.v?`<form class="f" data-task="vurus" novalidate><h3>${esc(q.ad)}</h3><p class="oz">Günlük hedef ${q.n} ${esc(q.br)} = ${d.l.g} hasar. Çok yaparsan en fazla ${Math.round(d.l.g*1.5)}.</p><label for="f-vur">Bugün toplam kaç ${esc(q.br)}?<input id="f-vur" name="vur" type="number" inputmode="numeric" min="1" max="100000" value="${bg?bg.n:''}"></label>${hataHtml()}<button class="go">${bg?'Güncelle':'Vur!'}</button></form><p class="key">Yan görevler 5'er, haftanın ilk filmi 15 hasar verir. Görevler sekmesinden işaretle, kendiliğinden vurur.</p>`:g<=3?`<div class="warn"><span>Bu savaşta değilsin. Çarşambaya kadar katılabilirsin, bossun canı kalan güne göre artar.</span><button data-varim="gec">Varım</button></div>`:'<p class="key">Bu savaşta değilsin. Pazar günü sonraki savaş için söz verebilirsin.</p>'}</section>
 <section><h2 class="ara">Ekip</h2>${d.cep?`<div class="ev"><p><b>Cephane</b>: ilk toplu vuruş ${d.cep} hasar</p></div>`:''}${d.kat.map(k=>`<div class="ev"><p><span class="sw2" style="background:${k.p.c}"></span><b>${esc(k.p.ad)}</b> ${k.ana+k.yan} hasar, ${k.gun} gün ${!k.gun&&g>3?'<small class="tavuk">tavuk</small>':''}</p></div>`).join('')}</section>`}
 else if(h>=ILK)x+=`<section><h2 class="ara">Bu hafta savaş yok</h2><p class="key">Yeterince kişi "Varım" demedi. ${BL[kad(h)].ad} bütün hafta burada kasılacak: "Korktunuz di mi lan?"</p></section>`;
-else x+=`<section><h2 class="ara">İlk savaş 11 Ocak Pazartesi</h2><p class="key">Rakip <b>Hırt</b>. ${g===7?'Söz verme günü bugün!':`Pazar günü herkes "Varım" ya da "Bu hafta yokum" der. Bu hafta yaptığın yan görevler ona ilk vuruş olur.`}</p></section>`;
+else x+=`<section><h2 class="ara">İlk savaş 11 Ocak Pazartesi</h2><p class="key">Rakip <b>Hırt</b>. ${n===ILK&&g===7?'Söz verme günü bugün!':`10 Ocak Pazar günü herkes "Varım" ya da "Bu hafta yokum" der. 4-10 Ocak arasında yaptığın yan görevler ona ilk vuruş olur.`}</p></section>`;
 if(!son&&e)x+=`<section><p class="key"><b>Geçen hafta:</b> ${e.l.ad} ${e.win?'yenildi':'kazandı'}. ${e.has} / ${e.can} hasar.</p><button data-final="eski">Geçen haftanın finalini izle</button></section>`;
 if(n>=ILK&&g>=5){const k=kad(n),bn=benimB(n),v=varlar(n),ger=Math.max(3,Math.ceil(grupSay(n)/2)),on=oneriler(n),o=bn.oy||[];
 x+=`<section><h2 class="ara">Gelecek hafta${var_&&!son&&!d.win?'':`: ${BL[k].ad}`}</h2>`;
